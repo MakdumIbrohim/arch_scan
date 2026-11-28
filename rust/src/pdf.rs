@@ -10,6 +10,8 @@ use std::path::Path;
 pub enum PaperSize {
     A4,
     Letter,
+    F4,
+    Legal,
     Fit,
 }
 
@@ -21,6 +23,7 @@ impl Default for PaperSize {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PdfQuality {
+    Original,
     High,
     Medium,
     Low,
@@ -38,6 +41,8 @@ pub struct PdfConfig {
     pub paper_size: PaperSize,
     #[serde(default)]
     pub quality: PdfQuality,
+    #[serde(default)]
+    pub margin_pt: f32,
     #[serde(default)]
     pub watermark: Option<String>,
     #[serde(default)]
@@ -158,15 +163,25 @@ pub fn create_searchable_pdf_with_config<P: AsRef<Path>>(
     }
 
     let mut render_pages = Vec::new();
-    let jpeg_quality = match config.quality {
-        PdfQuality::High => 90,
-        PdfQuality::Medium => 70,
-        PdfQuality::Low => 50,
+    let (jpeg_quality, max_dim): (u8, Option<u32>) = match config.quality {
+        PdfQuality::Original => (95, None),
+        PdfQuality::High => (90, Some(2480)),
+        PdfQuality::Medium => (70, Some(1654)),
+        PdfQuality::Low => (48, Some(1240)),
     };
+    let margin = config.margin_pt.clamp(0.0, 72.0);
 
     for spec in pages {
-        let img = image::open(&spec.image_path)
+        let mut img = image::open(&spec.image_path)
             .map_err(|e| format!("Failed to open image '{}': {}", spec.image_path, e))?;
+
+        if let Some(limit) = max_dim {
+            let (orig_w, orig_h) = (img.width(), img.height());
+            if orig_w > limit || orig_h > limit {
+                img = img.resize(limit, limit, image::imageops::FilterType::Triangle);
+            }
+        }
+
         let (w, h) = (img.width(), img.height());
 
         // Encode to JPEG using selected compression quality
@@ -179,33 +194,30 @@ pub fn create_searchable_pdf_with_config<P: AsRef<Path>>(
             .map_err(|e| format!("Failed to encode JPEG: {}", e))?;
         let jpeg_data = jpeg_buf.into_inner();
 
-        // Calculate layout & paper geometry
+        // Calculate layout & paper geometry (in PDF points, 1 pt = 1/72 in)
+        let fit_in_box = |pw: f32, ph: f32| -> (f32, f32, f32, f32, f32, f32) {
+            let avail_w = (pw - margin * 2.0).max(1.0);
+            let avail_h = (ph - margin * 2.0).max(1.0);
+            let scale = (avail_w / w as f32).min(avail_h / h as f32);
+            let dw = w as f32 * scale;
+            let dh = h as f32 * scale;
+            let ox = (pw - dw) / 2.0;
+            let oy = (ph - dh) / 2.0;
+            (pw, ph, dw, dh, ox, oy)
+        };
+
         let (page_w, page_h, img_draw_w, img_draw_h, offset_x, offset_y) = match config.paper_size {
-            PaperSize::A4 => {
-                let pw = 595.28f32;
-                let ph = 841.89f32;
-                let scale = (pw / w as f32).min(ph / h as f32);
-                let dw = w as f32 * scale;
-                let dh = h as f32 * scale;
-                let ox = (pw - dw) / 2.0;
-                let oy = (ph - dh) / 2.0;
-                (pw, ph, dw, dh, ox, oy)
-            }
-            PaperSize::Letter => {
-                let pw = 612.0f32;
-                let ph = 792.0f32;
-                let scale = (pw / w as f32).min(ph / h as f32);
-                let dw = w as f32 * scale;
-                let dh = h as f32 * scale;
-                let ox = (pw - dw) / 2.0;
-                let oy = (ph - dh) / 2.0;
-                (pw, ph, dw, dh, ox, oy)
-            }
+            PaperSize::A4 => fit_in_box(595.28, 841.89),
+            PaperSize::Letter => fit_in_box(612.0, 792.0),
+            PaperSize::F4 => fit_in_box(609.45, 935.43),
+            PaperSize::Legal => fit_in_box(612.0, 1008.0),
             PaperSize::Fit => {
                 let pw = 595.28f32;
                 let aspect = w as f32 / h as f32;
-                let ph = pw / aspect;
-                (pw, ph, pw, ph, 0.0, 0.0)
+                let dw = (pw - margin * 2.0).max(1.0);
+                let dh = dw / aspect;
+                let ph = dh + margin * 2.0;
+                (pw, ph, dw, dh, margin, margin)
             }
         };
 
@@ -355,4 +367,64 @@ pub fn create_searchable_pdf_with_config<P: AsRef<Path>>(
         .map_err(|e| format!("Failed to write PDF: {}", e))?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::{Rgb, RgbImage};
+    use std::fs;
+
+    #[test]
+    fn test_pdf_compression_and_paper_sizes() {
+        let dir = std::env::temp_dir().join("arch_scan_pdf_test");
+        let _ = fs::create_dir_all(&dir);
+        let img_path = dir.join("large_sample.png");
+        // Create a 2000x2800 synthetic image with a gradient pattern
+        let mut img = RgbImage::new(2000, 2800);
+        for (x, y, pixel) in img.enumerate_pixels_mut() {
+            *pixel = Rgb([(x % 255) as u8, (y % 255) as u8, ((x + y) % 255) as u8]);
+        }
+        img.save(&img_path).unwrap();
+
+        let pages = vec![PageSpec {
+            image_path: img_path.to_string_lossy().to_string(),
+            ocr_items: vec![],
+        }];
+
+        let high_pdf = dir.join("out_high_f4.pdf");
+        let low_pdf = dir.join("out_low_legal.pdf");
+
+        create_searchable_pdf_with_config(
+            &pages,
+            &PdfConfig {
+                paper_size: PaperSize::F4,
+                quality: PdfQuality::High,
+                margin_pt: 28.35,
+                watermark: None,
+                password: None,
+            },
+            &high_pdf,
+        )
+        .unwrap();
+
+        create_searchable_pdf_with_config(
+            &pages,
+            &PdfConfig {
+                paper_size: PaperSize::Legal,
+                quality: PdfQuality::Low,
+                margin_pt: 0.0,
+                watermark: None,
+                password: None,
+            },
+            &low_pdf,
+        )
+        .unwrap();
+
+        let high_size = fs::metadata(&high_pdf).unwrap().len();
+        let low_size = fs::metadata(&low_pdf).unwrap().len();
+        assert!(low_size > 0 && high_size > low_size);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

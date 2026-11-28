@@ -127,6 +127,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
 
     PdfPaperSize selectedPaper = ThemeService.instance.defaultPaperSize;
     PdfQuality selectedQuality = ThemeService.instance.defaultQuality;
+    double selectedMarginPt = 0.0;
     final watermarkCtrl = TextEditingController();
     final passwordCtrl = TextEditingController();
     bool enablePassword = false;
@@ -168,48 +169,91 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                   style: TextStyle(
                       color: ArchTheme.textSecondary, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 6),
-                Row(
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8.0,
+                  runSpacing: 8.0,
                   children: PdfPaperSize.values.map((p) {
                     final isSel = selectedPaper == p;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: ChoiceChip(
-                        label: Text(p.name.toUpperCase()),
-                        selected: isSel,
-                        selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                        side: BorderSide(
-                          color: isSel ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor,
-                        ),
-                        onSelected: (_) => setModalState(() => selectedPaper = p),
+                    return ChoiceChip(
+                      label: Text(p.code.toUpperCase()),
+                      selected: isSel,
+                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                      side: BorderSide(
+                        color: isSel ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor,
                       ),
+                      onSelected: (_) => setModalState(() => selectedPaper = p),
                     );
                   }).toList(),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  selectedPaper.label,
+                  style: const TextStyle(fontSize: 12, color: ArchTheme.textSecondary),
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Kualitas Kompresi',
+                  'Kualitas & Kompresi',
                   style: TextStyle(
                       color: ArchTheme.textSecondary, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 6),
-                Row(
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8.0,
+                  runSpacing: 8.0,
                   children: PdfQuality.values.map((q) {
                     final isSel = selectedQuality == q;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: ChoiceChip(
-                        label: Text(q.name.toUpperCase()),
-                        selected: isSel,
-                        selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                        side: BorderSide(
-                          color: isSel ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor,
-                        ),
-                        onSelected: (_) =>
-                            setModalState(() => selectedQuality = q),
+                    return ChoiceChip(
+                      label: Text(q.code.toUpperCase()),
+                      selected: isSel,
+                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                      side: BorderSide(
+                        color: isSel ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor,
                       ),
+                      onSelected: (_) =>
+                          setModalState(() => selectedQuality = q),
                     );
                   }).toList(),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  selectedQuality.label,
+                  style: const TextStyle(fontSize: 12, color: ArchTheme.textSecondary),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Margin Halaman',
+                  style: TextStyle(
+                      color: ArchTheme.textSecondary, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8.0,
+                  runSpacing: 8.0,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Tanpa Margin'),
+                      selected: selectedMarginPt == 0.0,
+                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                      side: BorderSide(
+                        color: selectedMarginPt == 0.0
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).dividerColor,
+                      ),
+                      onSelected: (_) => setModalState(() => selectedMarginPt = 0.0),
+                    ),
+                    ChoiceChip(
+                      label: const Text('Normal (10 mm)'),
+                      selected: selectedMarginPt > 0.0,
+                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                      side: BorderSide(
+                        color: selectedMarginPt > 0.0
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).dividerColor,
+                      ),
+                      onSelected: (_) => setModalState(() => selectedMarginPt = 28.35),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 const Text(
@@ -292,6 +336,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                         PdfSettings(
                           paperSize: selectedPaper,
                           quality: selectedQuality,
+                          marginPt: selectedMarginPt,
                           watermark: watermarkCtrl.text.trim().isNotEmpty
                               ? watermarkCtrl.text.trim()
                               : null,
@@ -320,6 +365,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     if (!mounted) return;
 
     if (pdfPath != null) {
+      final bytes = File(pdfPath).existsSync() ? File(pdfPath).lengthSync() : 0;
+      final sizeLabel = bytes >= 1024 * 1024
+          ? '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB'
+          : '${(bytes / 1024).toStringAsFixed(1)} KB';
+
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -336,7 +386,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                  'Format: ${config.paperSize.name.toUpperCase()} (${config.quality.name.toUpperCase()}):'),
+                  'Format: ${config.paperSize.code.toUpperCase()} • ${config.quality.code.toUpperCase()} ($sizeLabel)'),
               const SizedBox(height: 8),
               SelectableText(
                 pdfPath,

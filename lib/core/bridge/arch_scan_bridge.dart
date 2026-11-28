@@ -410,7 +410,9 @@ class ArchScanBridge {
 enum PdfPaperSize {
   a4('A4', 'A4 (210 x 297 mm)'),
   letter('Letter', 'US Letter (8.5 x 11 in)'),
-  fit('Fit', 'Fit to Image');
+  f4('F4', 'F4 / Folio (215 x 330 mm)'),
+  legal('Legal', 'US Legal (8.5 x 14 in)'),
+  fit('Fit', 'Sesuai Ukuran Gambar');
 
   final String code;
   final String label;
@@ -418,9 +420,10 @@ enum PdfPaperSize {
 }
 
 enum PdfQuality {
-  high('High', 'High Quality (300 DPI)'),
-  medium('Medium', 'Standard (Balanced)'),
-  low('Low', 'Compact (Smallest Size)');
+  original('Original', 'Asli (Tanpa Resize, JPEG 95%)'),
+  high('High', 'Tinggi (~300 DPI, Tajam)'),
+  medium('Medium', 'Sedang (~200 DPI, Seimbang)'),
+  low('Low', 'Kecil (~150 DPI, Hemat Ukuran)');
 
   final String code;
   final String label;
@@ -430,12 +433,14 @@ enum PdfQuality {
 class PdfSettings {
   final PdfPaperSize paperSize;
   final PdfQuality quality;
+  final double marginPt;
   final String? watermark;
   final String? password;
 
   const PdfSettings({
     this.paperSize = PdfPaperSize.a4,
     this.quality = PdfQuality.high,
+    this.marginPt = 0.0,
     this.watermark,
     this.password,
   });
@@ -443,6 +448,7 @@ class PdfSettings {
   Map<String, dynamic> toJson() => {
         'paper_size': paperSize.code,
         'quality': quality.code,
+        if (marginPt > 0) 'margin_pt': marginPt,
         if (watermark != null && watermark!.isNotEmpty) 'watermark': watermark,
         if (password != null && password!.isNotEmpty) 'password': password,
       };

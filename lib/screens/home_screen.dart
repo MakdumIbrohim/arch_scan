@@ -242,6 +242,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = screenWidth >= 800;
+    final isExtendedRail = screenWidth >= 1100;
+    final indicatorColor = Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF1F2937)
+        : const Color(0xFFE2E8F0);
+
+    final bodyContent = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1080),
+        child: _buildCurrentTab(),
+      ),
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('ArchScan'),
@@ -257,7 +271,68 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: _buildCurrentTab(),
+      body: isDesktop
+          ? Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: _currentTabIndex,
+                  extended: isExtendedRail,
+                  backgroundColor: Theme.of(context).colorScheme.surface,
+                  indicatorColor: indicatorColor,
+                  selectedIconTheme: IconThemeData(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  unselectedIconTheme: IconThemeData(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? ArchTheme.darkTextSecondary
+                        : ArchTheme.lightTextSecondary,
+                  ),
+                  selectedLabelTextStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                  unselectedLabelTextStyle: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? ArchTheme.darkTextSecondary
+                        : ArchTheme.lightTextSecondary,
+                    fontSize: 13,
+                  ),
+                  onDestinationSelected: (idx) {
+                    setState(() => _currentTabIndex = idx);
+                  },
+                  destinations: const [
+                    NavigationRailDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home),
+                      label: Text('Beranda'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.folder_outlined),
+                      selectedIcon: Icon(Icons.folder),
+                      label: Text('Dokumen'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.grid_view_outlined),
+                      selectedIcon: Icon(Icons.grid_view),
+                      label: Text('Alat'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.settings_outlined),
+                      selectedIcon: Icon(Icons.settings),
+                      label: Text('Pengaturan'),
+                    ),
+                  ],
+                ),
+                VerticalDivider(
+                  width: 1,
+                  thickness: 1,
+                  color: Theme.of(context).dividerColor,
+                ),
+                Expanded(child: bodyContent),
+              ],
+            )
+          : bodyContent,
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
           await Navigator.of(context).push(
@@ -269,38 +344,38 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       bottomNavigationBar: _selectedDocIds.isNotEmpty
           ? _buildBatchActionBar()
-          : NavigationBar(
-              selectedIndex: _currentTabIndex,
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              indicatorColor: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF1F2937)
-                  : const Color(0xFFE2E8F0),
-              onDestinationSelected: (idx) {
-                setState(() => _currentTabIndex = idx);
-              },
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home),
-                  label: 'Beranda',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.folder_outlined),
-                  selectedIcon: Icon(Icons.folder),
-                  label: 'Dokumen',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.grid_view_outlined),
-                  selectedIcon: Icon(Icons.grid_view),
-                  label: 'Alat',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings),
-                  label: 'Pengaturan',
-                ),
-              ],
-            ),
+          : (isDesktop
+              ? null
+              : NavigationBar(
+                  selectedIndex: _currentTabIndex,
+                  backgroundColor: Theme.of(context).colorScheme.surface,
+                  indicatorColor: indicatorColor,
+                  onDestinationSelected: (idx) {
+                    setState(() => _currentTabIndex = idx);
+                  },
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home),
+                      label: 'Beranda',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.folder_outlined),
+                      selectedIcon: Icon(Icons.folder),
+                      label: 'Dokumen',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.grid_view_outlined),
+                      selectedIcon: Icon(Icons.grid_view),
+                      label: 'Alat',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.settings_outlined),
+                      selectedIcon: Icon(Icons.settings),
+                      label: 'Pengaturan',
+                    ),
+                  ],
+                )),
     );
   }
 
@@ -482,45 +557,50 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
       ),
-      child: GridView.builder(
-        physics: const NeverScrollableScrollPhysics(),
-        shrinkWrap: true,
-        itemCount: actions.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 4,
-          childAspectRatio: 1.05,
-          crossAxisSpacing: 4,
-          mainAxisSpacing: 8,
-        ),
-        itemBuilder: (context, i) {
-          final a = actions[i];
-          return InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: a.onTap,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(a.icon, size: 24, color: a.color),
-                const SizedBox(height: 6),
-                Text(
-                  a.label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 720 ? 8 : 4;
+          return GridView.builder(
+            physics: const NeverScrollableScrollPhysics(),
+            shrinkWrap: true,
+            itemCount: actions.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              mainAxisExtent: 76,
+              crossAxisSpacing: 4,
+              mainAxisSpacing: 8,
             ),
+            itemBuilder: (context, i) {
+              final a = actions[i];
+              return InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: a.onTap,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(a.icon, size: 24, color: a.color),
+                    const SizedBox(height: 6),
+                    Text(
+                      a.label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              );
+            },
           );
         },
       ),
@@ -661,10 +741,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return GridView.builder(
       physics: const NeverScrollableScrollPhysics(),
       shrinkWrap: true,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 220,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
         childAspectRatio: 0.72,
       ),
       itemCount: filtered.length,

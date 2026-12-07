@@ -14,14 +14,15 @@ class ArchScanApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: ThemeService.instance,
-      builder: (context, _) {
+      child: const HomeScreen(),
+      builder: (context, child) {
         return MaterialApp(
           title: 'ArchScan',
           debugShowCheckedModeBanner: false,
           theme: ArchTheme.lightTheme,
           darkTheme: ArchTheme.darkTheme,
           themeMode: ThemeService.instance.themeMode,
-          home: const HomeScreen(),
+          home: child,
         );
       },
     );

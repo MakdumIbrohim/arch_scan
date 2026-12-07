@@ -26,7 +26,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentTabIndex = 0;
+  static int _currentTabIndex = 0;
   List<ScanDocument> _documents = [];
   bool _isLoading = true;
   bool _isGridView = false;

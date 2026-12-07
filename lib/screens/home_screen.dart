@@ -262,6 +262,22 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             icon: Icon(
+              Theme.of(context).brightness == Brightness.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+              size: 20,
+            ),
+            tooltip: Theme.of(context).brightness == Brightness.dark
+                ? 'Mode Terang'
+                : 'Mode Gelap',
+            onPressed: () {
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              ThemeService.instance
+                  .setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
+            },
+          ),
+          IconButton(
+            icon: Icon(
               _isGridView ? Icons.view_list_outlined : Icons.grid_view_outlined,
               size: 20,
             ),
@@ -1192,18 +1208,49 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Mode Tema',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                const SizedBox(height: 10),
                 Row(
                   children: [
-                    _buildThemeChip('Gelap', ThemeMode.dark, themeService),
-                    const SizedBox(width: 8),
-                    _buildThemeChip('Terang', ThemeMode.light, themeService),
-                    const SizedBox(width: 8),
-                    _buildThemeChip('Sistem', ThemeMode.system, themeService),
+                    Icon(
+                      Theme.of(context).brightness == Brightness.dark
+                          ? Icons.dark_mode_outlined
+                          : Icons.light_mode_outlined,
+                      size: 20,
+                      color: themeService.accentColor,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Mode Gelap',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 14),
+                          ),
+                          Text(
+                            Theme.of(context).brightness == Brightness.dark
+                                ? 'Tampilan gelap aktif'
+                                : 'Tampilan terang aktif',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? ArchTheme.darkTextSecondary
+                                  : ArchTheme.lightTextSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch(
+                      value: Theme.of(context).brightness == Brightness.dark,
+                      activeThumbColor: themeService.accentColor,
+                      onChanged: (isDark) {
+                        themeService.setThemeMode(
+                          isDark ? ThemeMode.dark : ThemeMode.light,
+                        );
+                      },
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -1431,33 +1478,6 @@ class _HomeScreenState extends State<HomeScreen> {
           letterSpacing: 0.8,
         ),
       ),
-    );
-  }
-
-  Widget _buildThemeChip(String label, ThemeMode mode, ThemeService service) {
-    final isSelected = service.themeMode == mode;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final unselectedText =
-        isSelected ? Colors.white : (isDark ? const Color(0xFFF9FAFB) : const Color(0xFF0F172A));
-    final unselectedBorder =
-        isDark ? const Color(0xFF374151) : const Color(0xFFCBD5E1);
-    final unselectedBg =
-        isDark ? const Color(0xFF1F2937) : const Color(0xFFF1F5F9);
-
-    return ChoiceChip(
-      label: Text(label),
-      selected: isSelected,
-      selectedColor: service.accentColor,
-      backgroundColor: unselectedBg,
-      labelStyle: TextStyle(
-        color: unselectedText,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-        fontSize: 12,
-      ),
-      side: BorderSide(
-        color: isSelected ? service.accentColor : unselectedBorder,
-      ),
-      onSelected: (_) => service.setThemeMode(mode),
     );
   }
 }

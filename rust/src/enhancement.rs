@@ -8,6 +8,7 @@ pub enum FilterType {
     Grayscale = 3,
     Sharp = 4,
     Whiteboard = 5,
+    Restore = 6,
 }
 
 impl From<i32> for FilterType {
@@ -18,6 +19,7 @@ impl From<i32> for FilterType {
             3 => FilterType::Grayscale,
             4 => FilterType::Sharp,
             5 => FilterType::Whiteboard,
+            6 => FilterType::Restore,
             _ => FilterType::Original,
         }
     }
@@ -31,6 +33,7 @@ pub fn apply_filter(img: &DynamicImage, filter: FilterType) -> DynamicImage {
         FilterType::Grayscale => apply_grayscale(img),
         FilterType::Sharp => apply_sharp(img),
         FilterType::Whiteboard => apply_whiteboard(img),
+        FilterType::Restore => apply_image_restore(img),
     }
 }
 
@@ -494,5 +497,99 @@ pub fn split_book_image(
     let right_img = img.crop_imm(right_start_x, 0, right_w, h);
 
     (left_img, right_img)
+}
+
+/// Image Restore filter: removes uneven lighting/shadows via local block illumination
+/// estimation and enhances faded text clarity with mild unsharp masking.
+pub fn apply_image_restore(img: &DynamicImage) -> DynamicImage {
+    let rgba = img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    if w == 0 || h == 0 {
+        return img.clone();
+    }
+
+    // Estimate coarse local background brightness on a downsampled grid (block size ~32px)
+    let block = 32u32;
+    let gw = ((w + block - 1) / block).max(1);
+    let gh = ((h + block - 1) / block).max(1);
+    let mut bg_grid = vec![240.0f32; (gw * gh) as usize];
+
+    for gy in 0..gh {
+        let y0 = gy * block;
+        let y1 = (y0 + block).min(h);
+        for gx in 0..gw {
+            let x0 = gx * block;
+            let x1 = (x0 + block).min(w);
+            let mut max_luma = 0.0f32;
+            // Sample every 2nd pixel inside the block for speed
+            let mut y = y0;
+            while y < y1 {
+                let mut x = x0;
+                while x < x1 {
+                    let p = rgba.get_pixel(x, y);
+                    let luma = 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
+                    if luma > max_luma {
+                        max_luma = luma;
+                    }
+                    x += 2;
+                }
+                y += 2;
+            }
+            bg_grid[(gy * gw + gx) as usize] = max_luma.max(40.0);
+        }
+    }
+
+    // Normalize each pixel against bilinear-interpolated local background illumination
+    let mut out: ImageBuffer<Rgba<u8>, Vec<u8>> = ImageBuffer::new(w, h);
+    for y in 0..h {
+        let fy = (y as f32 / block as f32).clamp(0.0, (gh - 1) as f32);
+        let gy0 = fy.floor() as u32;
+        let gy1 = (gy0 + 1).min(gh - 1);
+        let ty = fy - gy0 as f32;
+
+        for x in 0..w {
+            let fx = (x as f32 / block as f32).clamp(0.0, (gw - 1) as f32);
+            let gx0 = fx.floor() as u32;
+            let gx1 = (gx0 + 1).min(gw - 1);
+            let tx = fx - gx0 as f32;
+
+            let b00 = bg_grid[(gy0 * gw + gx0) as usize];
+            let b10 = bg_grid[(gy0 * gw + gx1) as usize];
+            let b01 = bg_grid[(gy1 * gw + gx0) as usize];
+            let b11 = bg_grid[(gy1 * gw + gx1) as usize];
+
+            let top = b00 + (b10 - b00) * tx;
+            let bot = b01 + (b11 - b01) * tx;
+            let local_bg = (top + (bot - top) * ty).max(40.0);
+
+            let gain = (248.0 / local_bg).clamp(1.0, 3.0);
+            let p = rgba.get_pixel(x, y);
+            let r = ((p[0] as f32 * gain).clamp(0.0, 255.0)) as u8;
+            let g = ((p[1] as f32 * gain).clamp(0.0, 255.0)) as u8;
+            let b = ((p[2] as f32 * gain).clamp(0.0, 255.0)) as u8;
+            out.put_pixel(x, y, Rgba([r, g, b, p[3]]));
+        }
+    }
+
+    apply_sharp(&DynamicImage::ImageRgba8(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_apply_image_restore_brightens_shadow() {
+        let mut img = ImageBuffer::from_pixel(64, 64, Rgba([100, 100, 100, 255]));
+        // Draw dark text stroke in center
+        for x in 20..40 {
+            img.put_pixel(x, 32, Rgba([20, 20, 20, 255]));
+        }
+        let restored = apply_image_restore(&DynamicImage::ImageRgba8(img));
+        let bg_pixel = restored.get_pixel(5, 5);
+        let text_pixel = restored.get_pixel(30, 32);
+        assert!(bg_pixel[0] > 200);
+        assert!(text_pixel[0] < bg_pixel[0]);
+    }
 }
 

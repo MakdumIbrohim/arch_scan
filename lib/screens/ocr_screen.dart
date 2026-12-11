@@ -11,8 +11,15 @@ enum OcrDisplayMode { text, table }
 
 class OcrScreen extends StatefulWidget {
   final String? initialImagePath;
+  final List<String>? batchImagePaths;
+  final String? batchTitle;
 
-  const OcrScreen({super.key, this.initialImagePath});
+  const OcrScreen({
+    super.key,
+    this.initialImagePath,
+    this.batchImagePaths,
+    this.batchTitle,
+  });
 
   @override
   State<OcrScreen> createState() => _OcrScreenState();
@@ -23,6 +30,8 @@ class _OcrScreenState extends State<OcrScreen> {
   final TextRecognizer _textRecognizer = TextRecognizer();
   String? _imagePath;
   bool _isProcessing = false;
+  int _batchCurrent = 0;
+  int _batchTotal = 0;
   final TextEditingController _textCtrl = TextEditingController();
   OcrDisplayMode _displayMode = OcrDisplayMode.text;
   List<List<String>> _tableData = [];
@@ -30,7 +39,14 @@ class _OcrScreenState extends State<OcrScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialImagePath != null) {
+    final batch = widget.batchImagePaths;
+    if (batch != null && batch.length > 1) {
+      _imagePath = batch.first;
+      _runBatchOcr(batch);
+    } else if (batch != null && batch.length == 1) {
+      _imagePath = batch.first;
+      _runOcr();
+    } else if (widget.initialImagePath != null) {
       _imagePath = widget.initialImagePath;
       _runOcr();
     }
@@ -83,6 +99,49 @@ class _OcrScreenState extends State<OcrScreen> {
       if (mounted) {
         setState(() {
           _textCtrl.text = 'Gagal memproses OCR: $e';
+          _isProcessing = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _runBatchOcr(List<String> paths) async {
+    setState(() {
+      _isProcessing = true;
+      _batchCurrent = 0;
+      _batchTotal = paths.length;
+    });
+
+    final buffer = StringBuffer();
+    final combinedTable = <List<String>>[];
+
+    try {
+      for (var i = 0; i < paths.length; i++) {
+        if (!mounted) return;
+        setState(() => _batchCurrent = i + 1);
+
+        final inputImage = InputImage.fromFilePath(paths[i]);
+        final recognizedText = await _textRecognizer.processImage(inputImage);
+        final pageText = recognizedText.text.trim();
+
+        buffer.writeln('=== Halaman ${i + 1} ===');
+        buffer.writeln(pageText.isEmpty ? '(Tidak ada teks terdeteksi)' : pageText);
+        if (i < paths.length - 1) buffer.writeln();
+
+        combinedTable.addAll(_parseTabularStructure(recognizedText));
+      }
+
+      if (mounted) {
+        setState(() {
+          _textCtrl.text = buffer.toString().trim();
+          _tableData = combinedTable;
+          _isProcessing = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _textCtrl.text = 'Gagal memproses Batch OCR: $e';
           _isProcessing = false;
         });
       }
@@ -452,8 +511,12 @@ class _OcrScreenState extends State<OcrScreen> {
                           CircularProgressIndicator(
                               color: theme.colorScheme.primary),
                           const SizedBox(height: 12),
-                          const Text('Memindai struktur teks & tabel...',
-                              style: TextStyle(color: ArchTheme.textSecondary)),
+                          Text(
+                            _batchTotal > 1
+                                ? 'Memproses Batch OCR: Halaman $_batchCurrent / $_batchTotal...'
+                                : 'Memindai struktur teks & tabel...',
+                            style: const TextStyle(color: ArchTheme.textSecondary),
+                          ),
                         ],
                       ),
                     )

@@ -14,6 +14,7 @@ import 'camera_scan_screen.dart';
 import 'crop_screen.dart';
 import 'document_detail_screen.dart';
 import 'id_card_scan_screen.dart';
+import 'id_photo_screen.dart';
 import 'batch_process_screen.dart';
 import 'qr_screen.dart';
 import 'ocr_screen.dart';
@@ -1363,6 +1364,12 @@ class _HomeScreenState extends State<HomeScreen> {
         'desc': 'Gabung tampak depan dan belakang kartu identitas ke 1 lembar A4'
       },
       {
+        'icon': Icons.portrait_outlined,
+        'color': const Color(0xFFEC4899),
+        'title': 'Pembuat Pas Foto & Paspor',
+        'desc': 'Cetak pas foto 2x3, 3x4, 4x6, & Paspor dalam lembar A4 siap cetak'
+      },
+      {
         'icon': Icons.edit_outlined,
         'color': const Color(0xFF10B981),
         'title': 'Tanda Tangan Digital',
@@ -1431,6 +1438,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (title == 'Scan Kartu ID 2 Sisi') {
                   Navigator.push(context,
                       MaterialPageRoute(builder: (_) => const IdCardScanScreen()));
+                } else if (title == 'Pembuat Pas Foto & Paspor') {
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const IdPhotoScreen()));
                 } else if (title == 'Tanda Tangan Digital') {
                   _openSignaturePad();
                 } else if (title.contains('Gambar Panjang')) {

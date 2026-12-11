@@ -514,11 +514,14 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
 
   void _extractText() {
     if (_document == null || _document!.pages.isEmpty) return;
+    final paths = _document!.pages.map((p) => p.processedImagePath).toList();
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => OcrScreen(
-          initialImagePath: _document!.pages.first.processedImagePath,
+          initialImagePath: paths.first,
+          batchImagePaths: paths.length > 1 ? paths : null,
+          batchTitle: _document!.title,
         ),
       ),
     );

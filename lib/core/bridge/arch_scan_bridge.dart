@@ -63,7 +63,8 @@ enum ScanFilter {
   blackAndWhite(2, 'B&W'),
   grayscale(3, 'Grayscale'),
   sharp(4, 'Sharp'),
-  whiteboard(5, 'Papan Tulis');
+  whiteboard(5, 'Papan Tulis'),
+  restore(6, 'Restorasi');
 
   final int id;
   final String label;

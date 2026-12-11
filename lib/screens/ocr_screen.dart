@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import '../core/theme/arch_theme.dart';
 import '../services/document_storage.dart';
+import '../services/docx_exporter.dart';
 
 enum OcrDisplayMode { text, table }
 
@@ -250,6 +251,39 @@ class _OcrScreenState extends State<OcrScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Gagal menyimpan file: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _exportAsDocx() async {
+    final text = _textCtrl.text.trim();
+    if (text.isEmpty) return;
+    try {
+      final dir = await DocumentStorageService.instance.appDirectory;
+      final docxDir = Directory('${dir.path}/docx');
+      if (!await docxDir.exists()) await docxDir.create(recursive: true);
+
+      final outPath =
+          '${docxDir.path}/ocr_${DateTime.now().millisecondsSinceEpoch}.docx';
+      await DocxExporter.exportToDocx(
+        outputPath: outPath,
+        title: widget.batchTitle ?? 'Hasil OCR ArchScan',
+        pages: [DocxPageContent(text: text)],
+      );
+
+      if (mounted) {
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(outPath)],
+            text: 'Dokumen Word (.docx) dari ArchScan',
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal ekspor Word: $e')),
         );
       }
     }
@@ -521,21 +555,43 @@ class _OcrScreenState extends State<OcrScreen> {
                       ),
                     )
                   : _displayMode == OcrDisplayMode.text
-                      ? TextField(
-                          controller: _textCtrl,
-                          maxLines: null,
-                          expands: true,
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 13,
-                            color: isDark
-                                ? ArchTheme.darkTextPrimary
-                                : ArchTheme.lightTextPrimary,
-                          ),
-                          decoration: const InputDecoration(
-                            hintText: 'Teks hasil OCR akan muncul di sini...',
-                            border: InputBorder.none,
-                          ),
+                      ? Column(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _textCtrl,
+                                maxLines: null,
+                                expands: true,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 13,
+                                  color: isDark
+                                      ? ArchTheme.darkTextPrimary
+                                      : ArchTheme.lightTextPrimary,
+                                ),
+                                decoration: const InputDecoration(
+                                  hintText:
+                                      'Teks hasil OCR akan muncul di sini...',
+                                  border: InputBorder.none,
+                                ),
+                              ),
+                            ),
+                            if (_textCtrl.text.trim().isNotEmpty) ...[
+                              const Divider(height: 12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  ElevatedButton.icon(
+                                    onPressed: _exportAsDocx,
+                                    icon: const Icon(Icons.description_outlined,
+                                        size: 16),
+                                    label: const Text('Ekspor Word (.docx)',
+                                        style: TextStyle(fontSize: 12)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
                         )
                       : _buildTableView(theme),
             ),

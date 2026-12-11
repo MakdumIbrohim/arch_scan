@@ -5,6 +5,7 @@ import '../core/bridge/arch_scan_bridge.dart';
 import '../core/theme/arch_theme.dart';
 import '../models/document_model.dart';
 import '../services/document_storage.dart';
+import '../services/docx_exporter.dart';
 import 'crop_screen.dart';
 import 'camera_scan_screen.dart';
 import 'ocr_screen.dart';
@@ -500,6 +501,139 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
+  Future<void> _exportDocx() async {
+    if (_document == null || _document!.pages.isEmpty) return;
+    setState(() => _isGeneratingPdf = true);
+    try {
+      final dir = await DocumentStorageService.instance.appDirectory;
+      final docxDir = Directory('${dir.path}/docx');
+      if (!await docxDir.exists()) await docxDir.create(recursive: true);
+
+      final outPath = '${docxDir.path}/${_document!.id}.docx';
+      final docxPages = _document!.pages
+          .map((p) => DocxPageContent(
+                imagePath: p.processedImagePath,
+                text: p.ocrItems.map((e) => e.text).join(' '),
+              ))
+          .toList();
+
+      await DocxExporter.exportToDocx(
+        outputPath: outPath,
+        title: _document!.title,
+        pages: docxPages,
+      );
+
+      if (mounted) {
+        setState(() => _isGeneratingPdf = false);
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(outPath)],
+            text: '${_document!.title} (Word .docx)',
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isGeneratingPdf = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal ekspor Word (.docx): $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _splitPagesPdf() async {
+    if (_document == null || _document!.pages.isEmpty) return;
+
+    final selectedIndices = <int>{0};
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Split / Pilih Halaman PDF'),
+          content: SizedBox(
+            width: 340,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: _document!.pages.length,
+              itemBuilder: (ctx, idx) {
+                final checked = selectedIndices.contains(idx);
+                return CheckboxListTile(
+                  value: checked,
+                  title: Text('Halaman ${idx + 1}'),
+                  onChanged: (v) {
+                    setDlgState(() {
+                      if (v == true) {
+                        selectedIndices.add(idx);
+                      } else {
+                        selectedIndices.remove(idx);
+                      }
+                    });
+                  },
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: selectedIndices.isEmpty
+                  ? null
+                  : () => Navigator.pop(ctx, true),
+              child: Text('Ekspor (${selectedIndices.length} Hal.)'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isGeneratingPdf = true);
+    final dir = await DocumentStorageService.instance.appDirectory;
+    final pdfDir = Directory('${dir.path}/pdfs');
+    if (!await pdfDir.exists()) await pdfDir.create(recursive: true);
+
+    final sorted = selectedIndices.toList()..sort();
+    final pageSpecs = sorted
+        .map((idx) => _document!.pages[idx])
+        .map((p) => PageSpecData(
+              imagePath: p.processedImagePath,
+              ocrItems: p.ocrItems,
+            ))
+        .toList();
+
+    final outPath =
+        '${pdfDir.path}/${_document!.id}_split_${DateTime.now().millisecondsSinceEpoch}.pdf';
+    final ok = ArchScanBridge.instance.generateConfiguredPdf(
+      pages: pageSpecs,
+      settings: PdfSettings(
+        paperSize: ThemeService.instance.defaultPaperSize,
+        quality: ThemeService.instance.defaultQuality,
+      ),
+      outputPdfPath: outPath,
+    );
+
+    if (mounted) {
+      setState(() => _isGeneratingPdf = false);
+      if (ok) {
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(outPath)],
+            text: '${_document!.title} (Halaman ${sorted.map((i) => i + 1).join(", ")})',
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal memisahkan halaman PDF')),
+        );
+      }
+    }
+  }
+
   Future<void> _exportAllPagesAsImages() async {
     if (_document == null || _document!.pages.isEmpty) return;
     final files =
@@ -680,6 +814,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             onSelected: (val) {
               if (val == 'pdf') {
                 _exportPdf();
+              } else if (val == 'docx') {
+                _exportDocx();
+              } else if (val == 'split_pdf') {
+                _splitPagesPdf();
               } else if (val == 'long_img') {
                 _exportLongImage();
               } else if (val == 'ocr') {
@@ -696,6 +834,26 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     Icon(Icons.picture_as_pdf_outlined, size: 18),
                     SizedBox(width: 10),
                     Text('Ekspor Berkas PDF'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'docx',
+                child: Row(
+                  children: [
+                    Icon(Icons.description_outlined, size: 18),
+                    SizedBox(width: 10),
+                    Text('Ekspor ke Word (.docx)'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'split_pdf',
+                child: Row(
+                  children: [
+                    Icon(Icons.call_split_outlined, size: 18),
+                    SizedBox(width: 10),
+                    Text('Split / Pilih Halaman PDF'),
                   ],
                 ),
               ),

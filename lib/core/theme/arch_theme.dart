@@ -5,8 +5,8 @@ class ThemeService extends ChangeNotifier {
   static final ThemeService instance = ThemeService._();
   ThemeService._();
 
-  ThemeMode _themeMode = ThemeMode.dark;
-  Color _accentColor = const Color(0xFF2563EB); // Arch Blue default
+  ThemeMode _themeMode = ThemeMode.light;
+  Color _accentColor = const Color(0xFF1D4ED8); // Arch Royal Blue default
   PdfPaperSize _defaultPaperSize = PdfPaperSize.a4;
   PdfQuality _defaultQuality = PdfQuality.high;
   ScanFilter _defaultFilter = ScanFilter.magicColor;
@@ -52,11 +52,11 @@ class ArchTheme {
   static const Color darkTextPrimary = Color(0xFFF9FAFB);
   static const Color darkTextSecondary = Color(0xFF9CA3AF);
 
-  // Clean Light palette
-  static const Color lightBackground = Color(0xFFF8FAFC);
+  // Clean Light palette matching sample/Beranda.png
+  static const Color lightBackground = Color(0xFFF3F5F9);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceMuted = Color(0xFFF1F5F9);
-  static const Color lightBorder = Color(0xFFE2E8F0);
+  static const Color lightSurfaceMuted = Color(0xFFEFF2F7);
+  static const Color lightBorder = Color(0xFFE5E7EB);
   static const Color lightTextPrimary = Color(0xFF0F172A);
   static const Color lightTextSecondary = Color(0xFF64748B);
 
@@ -93,23 +93,23 @@ class ArchTheme {
         error: red,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: darkSurface,
+        backgroundColor: darkBackground,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: darkTextPrimary,
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
         ),
-        iconTheme: IconThemeData(color: darkTextPrimary, size: 20),
+        iconTheme: IconThemeData(color: darkTextPrimary, size: 22),
       ),
       cardTheme: CardThemeData(
         color: darkSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: darkBorder, width: 1),
         ),
       ),
@@ -123,9 +123,9 @@ class ArchTheme {
           backgroundColor: accent,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(14),
           ),
           textStyle: const TextStyle(
             fontWeight: FontWeight.w600,
@@ -166,7 +166,7 @@ class ArchTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      scaffoldBackgroundColor: const Color(0xFFF1F5F9), // Slate 100
+      scaffoldBackgroundColor: lightBackground,
       colorScheme: ColorScheme.light(
         primary: accent,
         secondary: cyan,
@@ -174,28 +174,27 @@ class ArchTheme {
         error: red,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
+        backgroundColor: lightBackground,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: Color(0xFF0F172A),
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
+          fontSize: 21,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
         ),
-        iconTheme: IconThemeData(color: Color(0xFF0F172A), size: 20),
+        iconTheme: IconThemeData(color: Color(0xFF0F172A), size: 22),
       ),
       cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
+          borderRadius: BorderRadius.circular(18),
         ),
       ),
       dividerTheme: const DividerThemeData(
-        color: Color(0xFFE2E8F0),
+        color: Color(0xFFE5E7EB),
         thickness: 1,
         space: 1,
       ),
@@ -204,9 +203,9 @@ class ArchTheme {
           backgroundColor: accent,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(14),
           ),
           textStyle: const TextStyle(
             fontWeight: FontWeight.w600,
@@ -224,11 +223,11 @@ class ArchTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFE2E8F0),
+        indicatorColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return TextStyle(
-                color: accent, fontWeight: FontWeight.bold, fontSize: 12);
+                color: accent, fontWeight: FontWeight.w600, fontSize: 12);
           }
           return const TextStyle(color: Color(0xFF64748B), fontSize: 12);
         }),

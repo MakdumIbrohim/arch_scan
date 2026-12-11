@@ -16,8 +16,13 @@ import 'erase_screen.dart';
 
 class CameraScanScreen extends StatefulWidget {
   final String? documentId;
+  final String initialMode;
 
-  const CameraScanScreen({super.key, this.documentId});
+  const CameraScanScreen({
+    super.key,
+    this.documentId,
+    this.initialMode = 'Scan',
+  });
 
   @override
   State<CameraScanScreen> createState() => _CameraScanScreenState();
@@ -50,7 +55,17 @@ class _CameraScanScreenState extends State<CameraScanScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initCameraWithPermission();
+    if (widget.initialMode == 'Kode QR') {
+      _activeMode = 'Kode QR';
+      _qrController = MobileScannerController(
+        detectionSpeed: DetectionSpeed.normal,
+        facing: CameraFacing.back,
+        torchEnabled: false,
+      );
+    } else {
+      _activeMode = widget.initialMode;
+      _initCameraWithPermission();
+    }
   }
 
   @override

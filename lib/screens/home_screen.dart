@@ -16,7 +16,6 @@ import 'document_detail_screen.dart';
 import 'id_card_scan_screen.dart';
 import 'id_photo_screen.dart';
 import 'batch_process_screen.dart';
-import 'qr_screen.dart';
 import 'ocr_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -435,9 +434,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isDesktop = screenWidth >= 800;
     final isExtendedRail = screenWidth >= 1100;
-    final indicatorColor = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF1F2937)
-        : const Color(0xFFE2E8F0);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final indicatorColor =
+        isDark ? const Color(0xFF1F2937) : Colors.transparent;
 
     final bodyContent = Center(
       child: ConstrainedBox(
@@ -450,29 +449,25 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('ArchScan'),
         actions: [
+          if (_documents.isNotEmpty)
+            IconButton(
+              icon: Icon(
+                _isGridView ? Icons.view_list_outlined : Icons.grid_view_outlined,
+                size: 20,
+              ),
+              tooltip: _isGridView ? 'List View' : 'Grid View',
+              onPressed: () => setState(() => _isGridView = !_isGridView),
+            ),
           IconButton(
             icon: Icon(
-              Theme.of(context).brightness == Brightness.dark
-                  ? Icons.light_mode_outlined
-                  : Icons.dark_mode_outlined,
-              size: 20,
+              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              size: 22,
             ),
-            tooltip: Theme.of(context).brightness == Brightness.dark
-                ? 'Mode Terang'
-                : 'Mode Gelap',
+            tooltip: isDark ? 'Mode Terang' : 'Mode Gelap',
             onPressed: () {
-              final isDark = Theme.of(context).brightness == Brightness.dark;
               ThemeService.instance
                   .setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
             },
-          ),
-          IconButton(
-            icon: Icon(
-              _isGridView ? Icons.view_list_outlined : Icons.grid_view_outlined,
-              size: 20,
-            ),
-            tooltip: _isGridView ? 'List View' : 'Grid View',
-            onPressed: () => setState(() => _isGridView = !_isGridView),
           ),
           const SizedBox(width: 8),
         ],
@@ -524,8 +519,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: Text('Alat'),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.settings_outlined),
-                      selectedIcon: Icon(Icons.settings),
+                      icon: Icon(Icons.tune_outlined),
+                      selectedIcon: Icon(Icons.tune),
                       label: Text('Pengaturan'),
                     ),
                   ],
@@ -539,15 +534,17 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             )
           : bodyContent,
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const CameraScanScreen()),
-          );
-          _refresh();
-        },
-        child: const Icon(Icons.camera_alt),
-      ),
+      floatingActionButton: _currentTabIndex == 0
+          ? null
+          : FloatingActionButton(
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const CameraScanScreen()),
+                );
+                _refresh();
+              },
+              child: const Icon(Icons.camera_alt),
+            ),
       bottomNavigationBar: _selectedDocIds.isNotEmpty
           ? _buildBatchActionBar()
           : (isDesktop
@@ -576,8 +573,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: 'Alat',
                     ),
                     NavigationDestination(
-                      icon: Icon(Icons.settings_outlined),
-                      selectedIcon: Icon(Icons.settings),
+                      icon: Icon(Icons.tune_outlined),
+                      selectedIcon: Icon(Icons.tune),
                       label: 'Pengaturan',
                     ),
                   ],
@@ -615,15 +612,15 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 90),
         children: [
-          // 1. Search Bar (Full-Text Title + OCR)
+          // 1. Search Bar (matching sample/Beranda.png)
           TextField(
             decoration: InputDecoration(
-              hintText: 'Cari judul atau teks OCR dokumen...',
+              hintText: 'Cari judul atau isi dokumen',
               hintStyle: TextStyle(
                 color: Theme.of(context).brightness == Brightness.dark
                     ? ArchTheme.darkTextSecondary
                     : ArchTheme.lightTextSecondary,
-                fontSize: 13,
+                fontSize: 14,
               ),
               prefixIcon: Icon(
                 Icons.search,
@@ -634,17 +631,17 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               filled: true,
               fillColor: Theme.of(context).colorScheme.surface,
-              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide(
                   color: Theme.of(context).colorScheme.primary,
                   width: 1.5,
@@ -655,9 +652,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 16),
 
-          // 2. CamScanner Quick Actions Grid (2x4)
+          // 2. Hero "Scan dokumen" Card + Impor Buttons + 4 Quick Tools
           _buildQuickActionsGrid(),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
           // 3. Section Header: "Terkini"
           Row(
@@ -666,24 +663,28 @@ class _HomeScreenState extends State<HomeScreen> {
               const Text(
                 'Terkini',
                 style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.2,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.1,
                 ),
               ),
               Text(
-                '${filtered.length} Dokumen',
-                style: const TextStyle(color: ArchTheme.textSecondary, fontSize: 12),
+                '${filtered.length} dokumen',
+                style: const TextStyle(color: ArchTheme.textSecondary, fontSize: 13),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
 
           // 4. Documents List or Empty State
           if (_isLoading)
-            const Padding(
-              padding: EdgeInsets.all(40.0),
-              child: Center(child: CircularProgressIndicator(color: Colors.white)),
+            Padding(
+              padding: const EdgeInsets.all(40.0),
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
             )
           else if (filtered.isEmpty)
             _buildEmptyState()
@@ -697,41 +698,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildQuickActionsGrid() {
-    final actions = [
+    final primary = Theme.of(context).colorScheme.primary;
+    final surface = Theme.of(context).colorScheme.surface;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final darkerPrimary = Color.lerp(primary, Colors.black, 0.2) ?? primary;
+
+    final tools = [
       _QuickAction(
-        icon: Icons.camera_alt_outlined,
-        label: 'Scan',
-        color: const Color(0xFF2563EB),
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CameraScanScreen()),
-          );
-          _refresh();
-        },
-      ),
-      _QuickAction(
-        icon: Icons.picture_as_pdf_outlined,
+        icon: Icons.description_outlined,
         label: 'Alat PDF',
-        color: const Color(0xFFEF4444),
+        color: onSurface,
         onTap: () => setState(() => _currentTabIndex = 2),
       ),
       _QuickAction(
-        icon: Icons.photo_library_outlined,
-        label: 'Impor Foto',
-        color: const Color(0xFF3B82F6),
-        onTap: _importImages,
-      ),
-      _QuickAction(
-        icon: Icons.folder_open_outlined,
-        label: 'Impor File',
-        color: const Color(0xFFF59E0B),
-        onTap: _importDocumentFiles,
-      ),
-      _QuickAction(
-        icon: Icons.credit_card_outlined,
+        icon: Icons.badge_outlined,
         label: 'Kartu ID',
-        color: const Color(0xFF8B5CF6),
+        color: onSurface,
         onTap: () async {
           await Navigator.push(
             context,
@@ -742,77 +724,169 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       _QuickAction(
         icon: Icons.edit_outlined,
-        label: 'Tanda Tangan',
-        color: const Color(0xFF10B981),
+        label: 'Tanda tangan',
+        color: onSurface,
         onTap: _openSignaturePad,
       ),
       _QuickAction(
-        icon: Icons.qr_code_scanner_outlined,
+        icon: Icons.qr_code_scanner,
         label: 'Scan QR',
-        color: const Color(0xFF06B6D4),
+        color: onSurface,
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const QrScannerScreen()),
+            MaterialPageRoute(
+              builder: (_) => const CameraScanScreen(initialMode: 'Kode QR'),
+            ),
           );
         },
-      ),
-      _QuickAction(
-        icon: Icons.grid_view_outlined,
-        label: 'Semua',
-        color: const Color(0xFF6366F1),
-        onTap: () => setState(() => _currentTabIndex = 2),
       ),
     ];
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 720 ? 8 : 4;
-          return GridView.builder(
-            physics: const NeverScrollableScrollPhysics(),
-            shrinkWrap: true,
-            itemCount: actions.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              mainAxisExtent: 76,
-              crossAxisSpacing: 4,
-              mainAxisSpacing: 8,
-            ),
-            itemBuilder: (context, i) {
-              final a = actions[i];
-              return InkWell(
-                borderRadius: BorderRadius.circular(6),
-                onTap: a.onTap,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(a.icon, size: 24, color: a.color),
-                    const SizedBox(height: 6),
-                    Text(
-                      a.label,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+    return Column(
+      children: [
+        // Hero "Scan dokumen" card matching sample/Beranda.png
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CameraScanScreen()),
               );
+              _refresh();
             },
-          );
-        },
-      ),
+            child: Ink(
+              height: 152,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [primary, darkerPrimary],
+                ),
+              ),
+              child: CustomPaint(
+                painter: _ScannerCornerPainter(),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Scan dokumen',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Buka kamera',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // 2 Action Buttons: Impor foto & Impor file
+        Row(
+          children: [
+            Expanded(
+              child: Material(
+                color: surface,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _importImages,
+                  child: Container(
+                    height: 48,
+                    alignment: Alignment.center,
+                    child: Text(
+                      'Impor foto',
+                      style: TextStyle(
+                        color: onSurface,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Material(
+                color: surface,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _importDocumentFiles,
+                  child: Container(
+                    height: 48,
+                    alignment: Alignment.center,
+                    child: Text(
+                      'Impor file',
+                      style: TextStyle(
+                        color: onSurface,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+
+        // 4 Minimalist Quick Tools Row
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: tools.map((a) {
+            return Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: a.onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(a.icon, size: 22, color: a.color),
+                      const SizedBox(height: 8),
+                      Text(
+                        a.label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: onSurface,
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
     );
   }
 
@@ -1099,19 +1173,37 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildEmptyState() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40.0),
-      child: Center(
-        child: Column(
-          children: [
-            Icon(Icons.document_scanner_outlined, size: 48, color: ArchTheme.textSecondary.withValues(alpha: 0.4)),
-            const SizedBox(height: 12),
-            const Text(
-              'Belum ada dokumen',
-              style: TextStyle(color: ArchTheme.textSecondary, fontWeight: FontWeight.bold),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final subColor =
+        isDark ? ArchTheme.darkTextSecondary : ArchTheme.lightTextSecondary;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          const Text(
+            'Belum ada dokumen',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Scan atau impor dokumen pertama Anda.\nHasilnya tersimpan di sini.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: subColor,
+              height: 1.4,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1483,7 +1575,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 } else if (title == 'Scan QR & Barcode') {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const QrScannerScreen()),
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const CameraScanScreen(initialMode: 'Kode QR'),
+                    ),
                   );
                 } else if (title.contains('Ekstraksi Teks')) {
                   Navigator.push(
@@ -1826,4 +1921,57 @@ class _QuickAction {
     required this.color,
     required this.onTap,
   });
+}
+
+class _ScannerCornerPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const margin = 16.0;
+    const len = 26.0;
+    const radius = 8.0;
+
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.0
+      ..strokeCap = StrokeCap.round;
+
+    // Top-left
+    final tl = Path()
+      ..moveTo(margin, margin + len)
+      ..lineTo(margin, margin + radius)
+      ..quadraticBezierTo(margin, margin, margin + radius, margin)
+      ..lineTo(margin + len, margin);
+    canvas.drawPath(tl, paint);
+
+    // Top-right
+    final tr = Path()
+      ..moveTo(size.width - margin - len, margin)
+      ..lineTo(size.width - margin - radius, margin)
+      ..quadraticBezierTo(
+          size.width - margin, margin, size.width - margin, margin + radius)
+      ..lineTo(size.width - margin, margin + len);
+    canvas.drawPath(tr, paint);
+
+    // Bottom-left
+    final bl = Path()
+      ..moveTo(margin, size.height - margin - len)
+      ..lineTo(margin, size.height - margin - radius)
+      ..quadraticBezierTo(
+          margin, size.height - margin, margin + radius, size.height - margin)
+      ..lineTo(margin + len, size.height - margin);
+    canvas.drawPath(bl, paint);
+
+    // Bottom-right
+    final br = Path()
+      ..moveTo(size.width - margin - len, size.height - margin)
+      ..lineTo(size.width - margin - radius, size.height - margin)
+      ..quadraticBezierTo(size.width - margin, size.height - margin,
+          size.width - margin, size.height - margin - radius)
+      ..lineTo(size.width - margin, size.height - margin - len);
+    canvas.drawPath(br, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

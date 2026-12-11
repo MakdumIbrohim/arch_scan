@@ -28,6 +28,79 @@ class DocumentStorageService {
     return File('${dir.path}/documents.json');
   }
 
+  Future<File> get _foldersFile async {
+    final dir = await appDirectory;
+    return File('${dir.path}/folders.json');
+  }
+
+  /// Deterministic salted FNV-1a 64-bit hash for offline folder PIN lock.
+  static String hashPin(String pin) {
+    final bytes = utf8.encode('arch_scan_pin_v1:$pin');
+    var hash = 0xcbf29ce484222325;
+    for (final b in bytes) {
+      hash ^= b;
+      hash = (hash * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF;
+    }
+    return hash.toRadixString(16).padLeft(16, '0');
+  }
+
+  Future<List<DocFolder>> loadFolders() async {
+    try {
+      final file = await _foldersFile;
+      if (!await file.exists()) return [];
+      final content = await file.readAsString();
+      if (content.trim().isEmpty) return [];
+      final List<dynamic> list = jsonDecode(content);
+      return list
+          .map((item) => DocFolder.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveFolder(DocFolder folder) async {
+    final folders = await loadFolders();
+    final idx = folders.indexWhere((f) => f.id == folder.id);
+    if (idx >= 0) {
+      folders[idx] = folder;
+    } else {
+      folders.add(folder);
+    }
+    final file = await _foldersFile;
+    await file.writeAsString(jsonEncode(folders.map((f) => f.toJson()).toList()));
+  }
+
+  Future<void> deleteFolder(String folderId) async {
+    final folders = await loadFolders();
+    folders.removeWhere((f) => f.id == folderId);
+    final file = await _foldersFile;
+    await file.writeAsString(jsonEncode(folders.map((f) => f.toJson()).toList()));
+
+    // Unassign documents that were inside this folder
+    final docs = await loadDocuments();
+    var changed = false;
+    for (final doc in docs) {
+      if (doc.folderId == folderId) {
+        doc.folderId = null;
+        changed = true;
+      }
+    }
+    if (changed) {
+      await _writeDocuments(docs);
+    }
+  }
+
+  Future<void> moveDocumentToFolder(String docId, String? folderId) async {
+    final docs = await loadDocuments();
+    final idx = docs.indexWhere((d) => d.id == docId);
+    if (idx >= 0) {
+      docs[idx].folderId = folderId;
+      docs[idx].updatedAt = DateTime.now();
+      await _writeDocuments(docs);
+    }
+  }
+
   Future<List<ScanDocument>> loadDocuments() async {
     try {
       final file = await _indexFile;

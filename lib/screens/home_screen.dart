@@ -28,10 +28,12 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static int _currentTabIndex = 0;
   List<ScanDocument> _documents = [];
+  List<DocFolder> _folders = [];
+  final Set<String> _unlockedFolderIds = {};
   bool _isLoading = true;
   bool _isGridView = false;
   String _searchQuery = '';
-  String _selectedCategory = 'Semua';
+  String _selectedCategory = 'Semua'; // 'Semua', 'Kartu ID', or folder:<id>
   final Set<String> _selectedDocIds = {};
   final ImagePicker _picker = ImagePicker();
 
@@ -44,12 +46,199 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _refresh() async {
     setState(() => _isLoading = true);
     final docs = await DocumentStorageService.instance.loadDocuments();
+    final folders = await DocumentStorageService.instance.loadFolders();
     if (mounted) {
       setState(() {
         _documents = docs;
+        _folders = folders;
         _isLoading = false;
       });
     }
+  }
+
+  bool _isDocumentLocked(ScanDocument doc) {
+    if (doc.folderId == null) return false;
+    final folder = _folders.where((f) => f.id == doc.folderId).firstOrNull;
+    if (folder == null || !folder.isLocked) return false;
+    return !_unlockedFolderIds.contains(folder.id);
+  }
+
+  Future<void> _showCreateFolderDialog() async {
+    final nameCtrl = TextEditingController();
+    final pinCtrl = TextEditingController();
+    bool enablePin = false;
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Buat Folder Baru'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Folder',
+                  hintText: 'Contoh: Dokumen Pribadi / KTP',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Kunci dengan PIN (Folder Privat)'),
+                subtitle: const Text('Sembunyikan isi folder sampai PIN dimasukkan'),
+                value: enablePin,
+                onChanged: (v) => setDlgState(() => enablePin = v),
+              ),
+              if (enablePin) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: pinCtrl,
+                  keyboardType: TextInputType.number,
+                  obscureText: true,
+                  maxLength: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'PIN (4–6 digit)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final name = nameCtrl.text.trim();
+                final pin = pinCtrl.text.trim();
+                if (name.isEmpty) return;
+                if (enablePin && pin.length < 4) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('PIN minimal 4 digit')),
+                  );
+                  return;
+                }
+                final folder = DocFolder(
+                  id: const Uuid().v4(),
+                  name: name,
+                  pinHash: enablePin ? DocumentStorageService.hashPin(pin) : null,
+                  createdAt: DateTime.now(),
+                );
+                await DocumentStorageService.instance.saveFolder(folder);
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (created == true) {
+      await _refresh();
+    }
+  }
+
+  Future<bool> _promptUnlockFolder(DocFolder folder) async {
+    if (!folder.isLocked || _unlockedFolderIds.contains(folder.id)) {
+      return true;
+    }
+    final pinCtrl = TextEditingController();
+    final unlocked = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.lock_outline, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Buka "${folder.name}"')),
+          ],
+        ),
+        content: TextField(
+          controller: pinCtrl,
+          keyboardType: TextInputType.number,
+          obscureText: true,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Masukkan PIN Folder',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final hash = DocumentStorageService.hashPin(pinCtrl.text.trim());
+              if (hash == folder.pinHash) {
+                Navigator.pop(ctx, true);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('PIN salah!')),
+                );
+              }
+            },
+            child: const Text('Buka'),
+          ),
+        ],
+      ),
+    );
+    if (unlocked == true) {
+      setState(() => _unlockedFolderIds.add(folder.id));
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _showMoveToFolderDialog(ScanDocument doc) async {
+    final chosen = await showDialog<String?>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text('Pindahkan "${doc.title}"'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, '__none__'),
+            child: Row(
+              children: [
+                const Icon(Icons.folder_off_outlined, size: 18),
+                const SizedBox(width: 10),
+                const Expanded(child: Text('Tanpa Folder (Umum)')),
+                if (doc.folderId == null) const Icon(Icons.check, size: 18),
+              ],
+            ),
+          ),
+          ..._folders.map(
+            (f) => SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, f.id),
+              child: Row(
+                children: [
+                  Icon(
+                    f.isLocked ? Icons.lock_outline : Icons.folder_outlined,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(f.name)),
+                  if (doc.folderId == f.id) const Icon(Icons.check, size: 18),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (chosen == null) return;
+    final targetFolderId = chosen == '__none__' ? null : chosen;
+    await DocumentStorageService.instance.moveDocumentToFolder(doc.id, targetFolderId);
+    await _refresh();
   }
 
   Future<void> _importImages() async {
@@ -411,9 +600,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHomeTab() {
-    final filtered = _documents.where((d) {
+    final visibleDocs = _documents.where((d) => !_isDocumentLocked(d));
+    final filtered = visibleDocs.where((d) {
       if (_searchQuery.isEmpty) return true;
-      return d.title.toLowerCase().contains(_searchQuery.toLowerCase());
+      final q = _searchQuery.toLowerCase();
+      return d.title.toLowerCase().contains(q) ||
+          d.findOcrMatch(_searchQuery) != null;
     }).toList();
 
     return RefreshIndicator(
@@ -422,10 +614,10 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 90),
         children: [
-          // 1. Search Bar
+          // 1. Search Bar (Full-Text Title + OCR)
           TextField(
             decoration: InputDecoration(
-              hintText: 'Cari dokumen...',
+              hintText: 'Cari judul atau teks OCR dokumen...',
               hintStyle: TextStyle(
                 color: Theme.of(context).brightness == Brightness.dark
                     ? ArchTheme.darkTextSecondary
@@ -698,6 +890,22 @@ class _HomeScreenState extends State<HomeScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        if (_searchQuery.isNotEmpty &&
+                            !doc.title
+                                .toLowerCase()
+                                .contains(_searchQuery.toLowerCase())) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            'OCR: "${doc.findOcrMatch(_searchQuery) ?? ''}"',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Theme.of(context).colorScheme.primary,
+                              fontStyle: FontStyle.italic,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                         const SizedBox(height: 6),
                         Row(
                           children: [
@@ -908,19 +1116,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildDocumentsTab() {
-    final categories = ['Semua', 'Kartu ID', 'Bisnis', 'Pribadi'];
+    final isFolderSel = _selectedCategory.startsWith('folder:');
+    final selectedFolderId =
+        isFolderSel ? _selectedCategory.substring('folder:'.length) : null;
+    final activeFolder = selectedFolderId != null
+        ? _folders.where((f) => f.id == selectedFolderId).firstOrNull
+        : null;
+
     final categoryDocs = _documents.where((d) {
-      if (_selectedCategory == 'Kartu ID') {
-        return d.title.toLowerCase().contains('id card') ||
-            d.title.toLowerCase().contains('kartu');
-      } else if (_selectedCategory == 'Bisnis') {
-        return d.title.toLowerCase().contains('invoice') ||
-            d.title.toLowerCase().contains('bisnis');
-      } else if (_selectedCategory == 'Pribadi') {
-        return !d.title.toLowerCase().contains('id card') &&
-            !d.title.toLowerCase().contains('kartu');
+      if (_selectedCategory == 'Semua') {
+        return !_isDocumentLocked(d);
+      } else if (_selectedCategory == 'Kartu ID') {
+        return !_isDocumentLocked(d) &&
+            (d.title.toLowerCase().contains('id card') ||
+                d.title.toLowerCase().contains('kartu'));
+      } else if (selectedFolderId != null) {
+        return d.folderId == selectedFolderId && !_isDocumentLocked(d);
       }
-      return true;
+      return !_isDocumentLocked(d);
     }).toList();
 
     return Scaffold(
@@ -930,39 +1143,134 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Semua Dokumen',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              Text('${categoryDocs.length} Dokumen',
-                  style: const TextStyle(
-                      color: ArchTheme.textSecondary, fontSize: 12)),
+              Text(
+                activeFolder != null ? activeFolder.name : 'Semua Dokumen',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              Row(
+                children: [
+                  if (activeFolder != null && activeFolder.isLocked)
+                    IconButton(
+                      icon: const Icon(Icons.lock_outline, size: 18),
+                      tooltip: 'Kunci Folder Kembali',
+                      onPressed: () {
+                        setState(() {
+                          _unlockedFolderIds.remove(activeFolder.id);
+                          _selectedCategory = 'Semua';
+                        });
+                      },
+                    ),
+                  TextButton.icon(
+                    onPressed: _showCreateFolderDialog,
+                    icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                    label: const Text('Folder'),
+                  ),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          // Category filter chips
+          const SizedBox(height: 8),
+          // Category & Folder filter chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: categories.map((cat) {
-                final isSel = _selectedCategory == cat;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: ChoiceChip(
-                    label: Text(cat),
-                    selected: isSel,
-                    selectedColor: Theme.of(context).colorScheme.primary,
-                    labelStyle: TextStyle(
-                      color: isSel
-                          ? Colors.white
-                          : (Theme.of(context).brightness == Brightness.dark
-                              ? ArchTheme.darkTextPrimary
-                              : ArchTheme.lightTextPrimary),
-                      fontSize: 12,
-                      fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+              children: [
+                ...['Semua', 'Kartu ID'].map((cat) {
+                  final isSel = _selectedCategory == cat;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: ChoiceChip(
+                      label: Text(cat),
+                      selected: isSel,
+                      selectedColor: Theme.of(context).colorScheme.primary,
+                      labelStyle: TextStyle(
+                        color: isSel
+                            ? Colors.white
+                            : (Theme.of(context).brightness == Brightness.dark
+                                ? ArchTheme.darkTextPrimary
+                                : ArchTheme.lightTextPrimary),
+                        fontSize: 12,
+                        fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                      ),
+                      onSelected: (_) => setState(() => _selectedCategory = cat),
                     ),
-                    onSelected: (_) => setState(() => _selectedCategory = cat),
-                  ),
-                );
-              }).toList(),
+                  );
+                }),
+                ..._folders.map((folder) {
+                  final key = 'folder:${folder.id}';
+                  final isSel = _selectedCategory == key;
+                  final isLockedNow = folder.isLocked &&
+                      !_unlockedFolderIds.contains(folder.id);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: GestureDetector(
+                      onLongPress: () async {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text('Hapus Folder "${folder.name}"?'),
+                            content: const Text(
+                              'Dokumen di dalam folder tidak akan dihapus, hanya dipindah ke Umum.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Batal'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text(
+                                  'Hapus',
+                                  style: TextStyle(color: ArchTheme.danger),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true) {
+                          await DocumentStorageService.instance
+                              .deleteFolder(folder.id);
+                          if (_selectedCategory == key) {
+                            _selectedCategory = 'Semua';
+                          }
+                          await _refresh();
+                        }
+                      },
+                      child: ChoiceChip(
+                        avatar: Icon(
+                          isLockedNow
+                              ? Icons.lock_outline
+                              : (folder.isLocked
+                                  ? Icons.lock_open
+                                  : Icons.folder_outlined),
+                          size: 16,
+                          color: isSel
+                              ? Colors.white
+                              : Theme.of(context).colorScheme.primary,
+                        ),
+                        label: Text(folder.name),
+                        selected: isSel,
+                        selectedColor: Theme.of(context).colorScheme.primary,
+                        labelStyle: TextStyle(
+                          color: isSel
+                              ? Colors.white
+                              : (Theme.of(context).brightness == Brightness.dark
+                                  ? ArchTheme.darkTextPrimary
+                                  : ArchTheme.lightTextPrimary),
+                          fontSize: 12,
+                          fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                        ),
+                        onSelected: (_) async {
+                          final ok = await _promptUnlockFolder(folder);
+                          if (ok && mounted) {
+                            setState(() => _selectedCategory = key);
+                          }
+                        },
+                      ),
+                    ),
+                  );
+                }),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -970,8 +1278,12 @@ class _HomeScreenState extends State<HomeScreen> {
             Padding(
               padding: const EdgeInsets.all(40.0),
               child: Center(
-                child: Text('Tidak ada dokumen di kategori $_selectedCategory',
-                    style: const TextStyle(color: ArchTheme.textSecondary)),
+                child: Text(
+                  activeFolder != null
+                      ? 'Folder "${activeFolder.name}" masih kosong'
+                      : 'Tidak ada dokumen di kategori $_selectedCategory',
+                  style: const TextStyle(color: ArchTheme.textSecondary),
+                ),
               ),
             )
           else
@@ -1003,7 +1315,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   subtitle: Text(
                       '${d.pageCount} halaman • ${DateFormat('dd/MM/yyyy').format(d.updatedAt)}',
                       style: const TextStyle(fontSize: 12, color: ArchTheme.textSecondary)),
-                  trailing: const Icon(Icons.chevron_right, size: 18),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.drive_file_move_outline, size: 18),
+                        tooltip: 'Pindah ke Folder',
+                        onPressed: () => _showMoveToFolderDialog(d),
+                      ),
+                      const Icon(Icons.chevron_right, size: 18),
+                    ],
+                  ),
                   onTap: () {
                     Navigator.push(
                       context,

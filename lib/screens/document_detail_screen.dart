@@ -1,16 +1,15 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
-import '../core/bridge/arch_scan_bridge.dart';
 import '../core/theme/arch_theme.dart';
+import '../features/document_detail/viewmodel/document_detail_viewmodel.dart';
+import '../features/document_detail/widgets/pdf_export_sheet.dart';
 import '../models/document_model.dart';
-import '../services/document_storage.dart';
-import '../services/docx_exporter.dart';
-import 'crop_screen.dart';
-import 'camera_scan_screen.dart';
-import 'ocr_screen.dart';
-import 'erase_screen.dart';
 import '../widgets/signature_pad.dart';
+import 'camera_scan_screen.dart';
+import 'crop_screen.dart';
+import 'erase_screen.dart';
+import 'ocr_screen.dart';
 
 class DocumentDetailScreen extends StatefulWidget {
   final String documentId;
@@ -22,84 +21,71 @@ class DocumentDetailScreen extends StatefulWidget {
 }
 
 class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
-  ScanDocument? _document;
-  bool _isLoading = true;
-  bool _isGeneratingPdf = false;
-  bool _isGridView = true; // CamScanner standard default: 2-column Grid
+  late final DocumentDetailViewModel _viewModel;
 
   @override
   void initState() {
     super.initState();
-    _loadDocument();
+    _viewModel = DocumentDetailViewModel(documentId: widget.documentId);
+    _viewModel.loadDocument();
   }
 
-  Future<void> _loadDocument() async {
-    final docs = await DocumentStorageService.instance.loadDocuments();
-    final doc = docs.where((d) => d.id == widget.documentId).firstOrNull;
-    if (mounted) {
-      setState(() {
-        _document = doc;
-        _isLoading = false;
-      });
-    }
+  @override
+  void dispose() {
+    _viewModel.dispose();
+    super.dispose();
   }
 
   Future<void> _deletePage(int index) async {
-    if (_document == null) return;
-    if (_document!.pages.length <= 1) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tidak dapat menghapus satu-satunya halaman')),
-      );
-      return;
-    }
+    final doc = _viewModel.document;
+    if (doc == null) return;
 
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text('Hapus Halaman?'),
-        content: Text('Hapus Halaman ${index + 1} dari dokumen ini?'),
+        content: Text(
+          doc.pages.length <= 1
+              ? 'Menghapus halaman terakhir akan menghapus seluruh dokumen ini.'
+              : 'Hapus halaman ${index + 1} dari dokumen ini?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Batal'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: ArchTheme.danger),
+          TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
+            child:
+                const Text('Hapus', style: TextStyle(color: ArchTheme.danger)),
           ),
         ],
       ),
     );
 
-    if (confirm != true || !mounted) return;
-
-    setState(() {
-      _document!.pages.removeAt(index);
-      _document!.updatedAt = DateTime.now();
-    });
-    await DocumentStorageService.instance.saveDocument(_document!);
+    if (confirm != true) return;
+    final wasLast = doc.pages.length <= 1;
+    await _viewModel.deletePage(index);
+    if (wasLast && mounted) {
+      Navigator.pop(context);
+    }
   }
 
   Future<void> _renameDocument() async {
-    if (_document == null) return;
-    final controller = TextEditingController(text: _document!.title);
+    final doc = _viewModel.document;
+    if (doc == null) return;
 
+    final ctrl = TextEditingController(text: doc.title);
     final newTitle = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Text('Ubah Nama Dokumen'),
         content: TextField(
-          controller: controller,
+          controller: ctrl,
           autofocus: true,
-          decoration: InputDecoration(
-            hintText: 'Nama Dokumen',
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
-            ),
-          ),
+          decoration: const InputDecoration(hintText: 'Masukkan judul dokumen'),
         ),
         actions: [
           TextButton(
@@ -107,266 +93,28 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
             child: const Text('Simpan'),
           ),
         ],
       ),
     );
 
-    if (newTitle != null && newTitle.isNotEmpty) {
-      setState(() {
-        _document!.title = newTitle;
-        _document!.updatedAt = DateTime.now();
-      });
-      await DocumentStorageService.instance.saveDocument(_document!);
+    if (newTitle != null && newTitle.trim().isNotEmpty) {
+      await _viewModel.renameDocument(newTitle);
     }
   }
 
   Future<void> _exportPdf() async {
-    if (_document == null || _document!.pages.isEmpty) return;
-
-    PdfPaperSize selectedPaper = ThemeService.instance.defaultPaperSize;
-    PdfQuality selectedQuality = ThemeService.instance.defaultQuality;
-    double selectedMarginPt = 0.0;
-    final watermarkCtrl = TextEditingController();
-    final passwordCtrl = TextEditingController();
-    bool enablePassword = false;
-    bool obscurePassword = true;
-
-    final config = await showModalBottomSheet<PdfSettings>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 20.0,
-            right: 20.0,
-            top: 20.0,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20.0,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.picture_as_pdf, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Pengaturan Ekspor PDF',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Ukuran Kertas',
-                  style: TextStyle(
-                      color: ArchTheme.textSecondary, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8.0,
-                  runSpacing: 8.0,
-                  children: PdfPaperSize.values.map((p) {
-                    final isSel = selectedPaper == p;
-                    return ChoiceChip(
-                      label: Text(p.code.toUpperCase()),
-                      selected: isSel,
-                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                      side: BorderSide(
-                        color: isSel ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor,
-                      ),
-                      onSelected: (_) => setModalState(() => selectedPaper = p),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  selectedPaper.label,
-                  style: const TextStyle(fontSize: 12, color: ArchTheme.textSecondary),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Kualitas & Kompresi',
-                  style: TextStyle(
-                      color: ArchTheme.textSecondary, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8.0,
-                  runSpacing: 8.0,
-                  children: PdfQuality.values.map((q) {
-                    final isSel = selectedQuality == q;
-                    return ChoiceChip(
-                      label: Text(q.code.toUpperCase()),
-                      selected: isSel,
-                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                      side: BorderSide(
-                        color: isSel ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor,
-                      ),
-                      onSelected: (_) =>
-                          setModalState(() => selectedQuality = q),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  selectedQuality.label,
-                  style: const TextStyle(fontSize: 12, color: ArchTheme.textSecondary),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Margin Halaman',
-                  style: TextStyle(
-                      color: ArchTheme.textSecondary, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8.0,
-                  runSpacing: 8.0,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Tanpa Margin'),
-                      selected: selectedMarginPt == 0.0,
-                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                      side: BorderSide(
-                        color: selectedMarginPt == 0.0
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).dividerColor,
-                      ),
-                      onSelected: (_) => setModalState(() => selectedMarginPt = 0.0),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Normal (10 mm)'),
-                      selected: selectedMarginPt > 0.0,
-                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                      side: BorderSide(
-                        color: selectedMarginPt > 0.0
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).dividerColor,
-                      ),
-                      onSelected: (_) => setModalState(() => selectedMarginPt = 28.35),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Watermark (Opsional)',
-                  style: TextStyle(
-                      color: ArchTheme.textSecondary, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: watermarkCtrl,
-                  decoration: const InputDecoration(
-                    hintText: 'Contoh: SALINAN / CONFIDENTIAL',
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.lock_outline,
-                      size: 20,
-                      color: enablePassword
-                          ? Theme.of(context).colorScheme.primary
-                          : ArchTheme.textSecondary,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Proteksi Kata Sandi (Enkripsi PDF)',
-                        style: TextStyle(
-                            color: ArchTheme.textSecondary, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    Switch(
-                      value: enablePassword,
-                      onChanged: (val) => setModalState(() => enablePassword = val),
-                    ),
-                  ],
-                ),
-                if (enablePassword) ...[
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: passwordCtrl,
-                    obscureText: obscurePassword,
-                    decoration: InputDecoration(
-                      hintText: 'Masukkan kata sandi pembuka PDF',
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          obscurePassword ? Icons.visibility : Icons.visibility_off,
-                          size: 20,
-                        ),
-                        onPressed: () => setModalState(
-                            () => obscurePassword = !obscurePassword),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Penerima harus memasukkan kata sandi ini untuk membuka file PDF.',
-                    style: TextStyle(fontSize: 12, color: ArchTheme.textSecondary),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      final pw = enablePassword ? passwordCtrl.text.trim() : null;
-                      if (enablePassword && (pw == null || pw.isEmpty)) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Silakan masukkan kata sandi terlebih dahulu')),
-                        );
-                        return;
-                      }
-                      Navigator.pop(
-                        ctx,
-                        PdfSettings(
-                          paperSize: selectedPaper,
-                          quality: selectedQuality,
-                          marginPt: selectedMarginPt,
-                          watermark: watermarkCtrl.text.trim().isNotEmpty
-                              ? watermarkCtrl.text.trim()
-                              : null,
-                          password: pw,
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.download_done),
-                    label: const Text('Buat Berkas PDF'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
+    final config = await showPdfExportSheet(context);
     if (config == null || !mounted) return;
 
-    setState(() => _isGeneratingPdf = true);
-    final pdfPath = await DocumentStorageService.instance
-        .generatePdfForDocument(_document!, settings: config);
-    setState(() => _isGeneratingPdf = false);
-
+    final pdfPath = await _viewModel.exportPdf(config);
     if (!mounted) return;
 
     if (pdfPath != null) {
-      final bytes = File(pdfPath).existsSync() ? File(pdfPath).lengthSync() : 0;
+      final bytes =
+          File(pdfPath).existsSync() ? File(pdfPath).lengthSync() : 0;
       final sizeLabel = bytes >= 1024 * 1024
           ? '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB'
           : '${(bytes / 1024).toStringAsFixed(1)} KB';
@@ -377,7 +125,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           backgroundColor: Theme.of(context).colorScheme.surface,
           title: Row(
             children: [
-              Icon(Icons.picture_as_pdf, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.picture_as_pdf,
+                  color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               const Text('PDF Berhasil Dibuat'),
             ],
@@ -405,7 +154,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                 Navigator.pop(ctx);
                 _shareDocument();
               },
-              icon: Icon(Icons.share, color: Theme.of(context).colorScheme.primary),
+              icon: Icon(Icons.share,
+                  color: Theme.of(context).colorScheme.primary),
               label: const Text('Bagikan'),
             ),
             ElevatedButton(
@@ -423,35 +173,26 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   }
 
   Future<void> _shareDocument() async {
-    if (_document == null || _document!.pages.isEmpty) return;
-
-    String? pdfPath = _document!.pdfPath;
-    if (pdfPath == null || !File(pdfPath).existsSync()) {
-      setState(() => _isGeneratingPdf = true);
-      pdfPath = await DocumentStorageService.instance.generatePdfForDocument(_document!);
-      setState(() => _isGeneratingPdf = false);
-    }
-
-    if (pdfPath != null && mounted) {
+    final pdfPath = await _viewModel.ensureShareablePdf();
+    final doc = _viewModel.document;
+    if (pdfPath != null && doc != null && mounted) {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(pdfPath)],
-          text: 'Dokumen: ${_document!.title} (Dipindai dengan ArchScan)',
+          text: 'Shared PDF: ${doc.title}',
         ),
       );
     }
   }
 
   Future<void> _exportLongImage() async {
-    if (_document == null || _document!.pages.isEmpty) return;
-
-    final imgPath = await DocumentStorageService.instance
-        .stitchDocumentToLongImage(_document!);
-    if (imgPath != null && mounted) {
+    final imgPath = await _viewModel.exportLongImage();
+    final doc = _viewModel.document;
+    if (imgPath != null && doc != null && mounted) {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(imgPath)],
-          text: '${_document!.title} (Gambar Panjang)',
+          text: '${doc.title} (Gambar Panjang)',
         ),
       );
     } else if (mounted) {
@@ -461,80 +202,21 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     }
   }
 
-  Future<void> _signPage(ScanPage page) async {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => SignaturePadModal(
-        onSignatureSaved: (sigPath) async {
-          final outPath = page.processedImagePath;
-          final success = ArchScanBridge.instance.compositeOverlay(
-            basePath: page.processedImagePath,
-            overlayPath: sigPath,
-            outputPath: outPath,
-            normX: 0.55,
-            normY: 0.70,
-            scale: 0.9,
-          );
-          if (success && mounted) {
-            _document!.updatedAt = DateTime.now();
-            await DocumentStorageService.instance.saveDocument(_document!);
-            if (mounted) {
-              setState(() {});
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Tanda tangan berhasil dibubuhkan pada halaman')),
-              );
-            }
-          }
-        },
-      ),
-    );
-  }
-
-  void _extractPageOcr(ScanPage page) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => OcrScreen(initialImagePath: page.processedImagePath),
-      ),
-    );
-  }
-
   Future<void> _exportDocx() async {
-    if (_document == null || _document!.pages.isEmpty) return;
-    setState(() => _isGeneratingPdf = true);
+    final doc = _viewModel.document;
+    if (doc == null) return;
     try {
-      final dir = await DocumentStorageService.instance.appDirectory;
-      final docxDir = Directory('${dir.path}/docx');
-      if (!await docxDir.exists()) await docxDir.create(recursive: true);
-
-      final outPath = '${docxDir.path}/${_document!.id}.docx';
-      final docxPages = _document!.pages
-          .map((p) => DocxPageContent(
-                imagePath: p.processedImagePath,
-                text: p.ocrItems.map((e) => e.text).join(' '),
-              ))
-          .toList();
-
-      await DocxExporter.exportToDocx(
-        outputPath: outPath,
-        title: _document!.title,
-        pages: docxPages,
-      );
-
-      if (mounted) {
-        setState(() => _isGeneratingPdf = false);
+      final outPath = await _viewModel.exportDocx();
+      if (outPath != null && mounted) {
         await SharePlus.instance.share(
           ShareParams(
             files: [XFile(outPath)],
-            text: '${_document!.title} (Word .docx)',
+            text: '${doc.title} (Word .docx)',
           ),
         );
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isGeneratingPdf = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Gagal ekspor Word (.docx): $e')),
         );
@@ -543,7 +225,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   }
 
   Future<void> _splitPagesPdf() async {
-    if (_document == null || _document!.pages.isEmpty) return;
+    final doc = _viewModel.document;
+    if (doc == null || doc.pages.isEmpty) return;
 
     final selectedIndices = <int>{0};
     final confirmed = await showDialog<bool>(
@@ -555,11 +238,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             width: 340,
             child: ListView.builder(
               shrinkWrap: true,
-              itemCount: _document!.pages.length,
+              itemCount: doc.pages.length,
               itemBuilder: (ctx, idx) {
-                final checked = selectedIndices.contains(idx);
                 return CheckboxListTile(
-                  value: checked,
+                  value: selectedIndices.contains(idx),
                   title: Text('Halaman ${idx + 1}'),
                   onChanged: (v) {
                     setDlgState(() {
@@ -591,77 +273,74 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
 
     if (confirmed != true || !mounted) return;
-
-    setState(() => _isGeneratingPdf = true);
-    final dir = await DocumentStorageService.instance.appDirectory;
-    final pdfDir = Directory('${dir.path}/pdfs');
-    if (!await pdfDir.exists()) await pdfDir.create(recursive: true);
-
     final sorted = selectedIndices.toList()..sort();
-    final pageSpecs = sorted
-        .map((idx) => _document!.pages[idx])
-        .map((p) => PageSpecData(
-              imagePath: p.processedImagePath,
-              ocrItems: p.ocrItems,
-            ))
-        .toList();
+    final outPath = await _viewModel.splitPagesPdf(sorted);
+    if (!mounted) return;
 
-    final outPath =
-        '${pdfDir.path}/${_document!.id}_split_${DateTime.now().millisecondsSinceEpoch}.pdf';
-    final ok = ArchScanBridge.instance.generateConfiguredPdf(
-      pages: pageSpecs,
-      settings: PdfSettings(
-        paperSize: ThemeService.instance.defaultPaperSize,
-        quality: ThemeService.instance.defaultQuality,
-      ),
-      outputPdfPath: outPath,
-    );
-
-    if (mounted) {
-      setState(() => _isGeneratingPdf = false);
-      if (ok) {
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(outPath)],
-            text: '${_document!.title} (Halaman ${sorted.map((i) => i + 1).join(", ")})',
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal memisahkan halaman PDF')),
-        );
-      }
+    if (outPath != null) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(outPath)],
+          text:
+              '${doc.title} (Halaman ${sorted.map((i) => i + 1).join(", ")})',
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal memisahkan halaman PDF')),
+      );
     }
   }
 
-  Future<void> _exportAllPagesAsImages() async {
-    if (_document == null || _document!.pages.isEmpty) return;
-    final files =
-        _document!.pages.map((p) => XFile(p.processedImagePath)).toList();
-    await SharePlus.instance.share(
-      ShareParams(
-        files: files,
-        text: 'Halaman Dokumen: ${_document!.title}',
-      ),
-    );
-  }
-
   void _extractText() {
-    if (_document == null || _document!.pages.isEmpty) return;
-    final paths = _document!.pages.map((p) => p.processedImagePath).toList();
+    final doc = _viewModel.document;
+    if (doc == null || doc.pages.isEmpty) return;
+    final paths = doc.pages.map((p) => p.processedImagePath).toList();
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => OcrScreen(
           initialImagePath: paths.first,
           batchImagePaths: paths.length > 1 ? paths : null,
-          batchTitle: _document!.title,
+          batchTitle: doc.title,
         ),
       ),
     );
   }
 
+  Future<void> _exportAllPagesAsImages() async {
+    final doc = _viewModel.document;
+    if (doc == null || doc.pages.isEmpty) return;
+    final files = doc.pages.map((p) => XFile(p.processedImagePath)).toList();
+    await SharePlus.instance.share(
+      ShareParams(files: files, text: 'Halaman Dokumen: ${doc.title}'),
+    );
+  }
+
+  Future<void> _signPage(ScanPage page) async {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SignaturePadModal(
+        onSignatureSaved: (sigPath) async {
+          final success = await _viewModel.signPage(page, sigPath);
+          if (success && mounted) {
+            imageCache.clear();
+            imageCache.clearLiveImages();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Tanda tangan berhasil dibubuhkan ke halaman!'),
+              ),
+            );
+          }
+        },
+      ),
+    );
+  }
+
   void _showPageActionSheet(ScanPage page, int index) {
+    final doc = _viewModel.document!;
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -674,61 +353,64 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(2),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: Row(
+                  children: [
+                    Text(
+                      'Halaman ${index + 1}',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${page.filter.label} • ${page.rotationDegrees}°',
+                      style: const TextStyle(
+                          fontSize: 12, color: ArchTheme.textSecondary),
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                'Halaman ${index + 1}',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              const SizedBox(height: 8),
+              const Divider(),
               ListTile(
-                leading: const Icon(Icons.crop_outlined),
-                title: const Text('Potong & Atur Batas (Crop)'),
-                onTap: () {
+                leading: const Icon(Icons.crop_rotate, color: ArchTheme.blue),
+                title: const Text('Potong Ulang & Filter'),
+                onTap: () async {
                   Navigator.pop(ctx);
-                  Navigator.push(
-                    context,
+                  await Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => CropScreen(
                         imagePath: page.rawImagePath,
-                        documentId: _document!.id,
+                        documentId: doc.id,
                         pageId: page.id,
                       ),
                     ),
-                  ).then((_) => _loadDocument());
+                  );
+                  _viewModel.loadDocument();
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.auto_fix_high_outlined),
-                title: const Text('Hapus Cerdas (Inpainting Objek / Noda)'),
-                onTap: () {
+                leading: const Icon(Icons.auto_fix_high, color: ArchTheme.teal),
+                title: const Text('Hapus Coretan / Noda (Magic Eraser)'),
+                onTap: () async {
                   Navigator.pop(ctx);
-                  Navigator.push(
-                    context,
+                  final res = await Navigator.of(context).push<bool>(
                     MaterialPageRoute(
-                      builder: (_) => EraseScreen(
-                        imagePath: page.processedImagePath,
-                        onImageSaved: (savedPath) async {
-                          page.processedImagePath = savedPath;
-                          _document!.updatedAt = DateTime.now();
-                          await DocumentStorageService.instance
-                              .saveDocument(_document!);
-                          _loadDocument();
-                        },
-                      ),
+                      builder: (_) =>
+                          EraseScreen(imagePath: page.processedImagePath),
                     ),
                   );
+                  if (res == true && mounted) {
+                    imageCache.clear();
+                    imageCache.clearLiveImages();
+                    _viewModel.loadDocument();
+                  }
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.draw_outlined),
+                leading: const Icon(Icons.edit_document,
+                    color: Color(0xFF10B981)),
                 title: const Text('Bubuhkan Tanda Tangan'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -736,16 +418,24 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.text_snippet_outlined),
-                title: const Text('Ekstrak Teks (OCR)'),
+                leading: const Icon(Icons.text_fields, color: ArchTheme.amber),
+                title: const Text('Ekstrak Teks / Tabel (OCR)'),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _extractPageOcr(page);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          OcrScreen(initialImagePath: page.processedImagePath),
+                    ),
+                  );
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.delete_outline, color: ArchTheme.danger),
-                title: const Text('Hapus Halaman Ini', style: TextStyle(color: ArchTheme.danger)),
+                leading:
+                    const Icon(Icons.delete_outline, color: ArchTheme.danger),
+                title: const Text('Hapus Halaman',
+                    style: TextStyle(color: ArchTheme.danger)),
                 onTap: () {
                   Navigator.pop(ctx);
                   _deletePage(index);
@@ -762,189 +452,186 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    if (_isLoading) {
-      return Scaffold(
-        body: Center(child: CircularProgressIndicator(color: theme.colorScheme.primary)),
-      );
-    }
+    return ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, _) {
+        if (_viewModel.isLoading) {
+          return Scaffold(
+            body: Center(
+              child:
+                  CircularProgressIndicator(color: theme.colorScheme.primary),
+            ),
+          );
+        }
 
-    if (_document == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Dokumen Tidak Ditemukan')),
-        body: const Center(child: Text('Dokumen ini telah dihapus')),
-      );
-    }
+        final doc = _viewModel.document;
+        if (doc == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Dokumen Tidak Ditemukan')),
+            body: const Center(child: Text('Dokumen ini telah dihapus')),
+          );
+        }
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: GestureDetector(
-          onTap: _renameDocument,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  _document!.title,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+        return Scaffold(
+          appBar: AppBar(
+            titleSpacing: 0,
+            title: GestureDetector(
+              onTap: _renameDocument,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      doc.title,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.edit,
+                      size: 14, color: ArchTheme.textSecondary),
+                ],
               ),
-              const SizedBox(width: 4),
-              const Icon(Icons.edit, size: 14, color: ArchTheme.textSecondary),
-            ],
-          ),
-        ),
-        actions: [
-          // Toggle View (Grid 2 Kolom vs List)
-          IconButton(
-            icon: Icon(_isGridView ? Icons.view_list_outlined : Icons.grid_view_outlined, size: 22),
-            tooltip: _isGridView ? 'Mode Daftar' : 'Mode Kotak (Grid)',
-            onPressed: () => setState(() => _isGridView = !_isGridView),
-          ),
-          // Share
-          IconButton(
-            onPressed: _isGeneratingPdf ? null : _shareDocument,
-            icon: const Icon(Icons.share_outlined, size: 22),
-            tooltip: 'Bagikan',
-          ),
-          // More Tools Menu (Bersih & Rapi)
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, size: 22),
-            onSelected: (val) {
-              if (val == 'pdf') {
-                _exportPdf();
-              } else if (val == 'docx') {
-                _exportDocx();
-              } else if (val == 'split_pdf') {
-                _splitPagesPdf();
-              } else if (val == 'long_img') {
-                _exportLongImage();
-              } else if (val == 'ocr') {
-                _extractText();
-              } else if (val == 'images') {
-                _exportAllPagesAsImages();
-              }
-            },
-            itemBuilder: (ctx) => [
-              const PopupMenuItem(
-                value: 'pdf',
-                child: Row(
-                  children: [
-                    Icon(Icons.picture_as_pdf_outlined, size: 18),
-                    SizedBox(width: 10),
-                    Text('Ekspor Berkas PDF'),
-                  ],
+            ),
+            actions: [
+              IconButton(
+                icon: Icon(
+                  _viewModel.isGridView
+                      ? Icons.view_list_outlined
+                      : Icons.grid_view_outlined,
+                  size: 22,
                 ),
+                tooltip:
+                    _viewModel.isGridView ? 'Mode Daftar' : 'Mode Kotak (Grid)',
+                onPressed: _viewModel.toggleGridView,
               ),
-              const PopupMenuItem(
-                value: 'docx',
-                child: Row(
-                  children: [
-                    Icon(Icons.description_outlined, size: 18),
-                    SizedBox(width: 10),
-                    Text('Ekspor ke Word (.docx)'),
-                  ],
-                ),
+              IconButton(
+                onPressed: _viewModel.isGenerating ? null : _shareDocument,
+                icon: const Icon(Icons.share_outlined, size: 22),
+                tooltip: 'Bagikan',
               ),
-              const PopupMenuItem(
-                value: 'split_pdf',
-                child: Row(
-                  children: [
-                    Icon(Icons.call_split_outlined, size: 18),
-                    SizedBox(width: 10),
-                    Text('Split / Pilih Halaman PDF'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'long_img',
-                child: Row(
-                  children: [
-                    Icon(Icons.view_agenda_outlined, size: 18),
-                    SizedBox(width: 10),
-                    Text('Jadikan Gambar Panjang'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'ocr',
-                child: Row(
-                  children: [
-                    Icon(Icons.text_fields_outlined, size: 18),
-                    SizedBox(width: 10),
-                    Text('Lapisan Teks OCR'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'images',
-                child: Row(
-                  children: [
-                    Icon(Icons.photo_library_outlined, size: 18),
-                    SizedBox(width: 10),
-                    Text('Bagikan Gambar Halaman'),
-                  ],
-                ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, size: 22),
+                onSelected: (val) {
+                  if (val == 'pdf') _exportPdf();
+                  if (val == 'docx') _exportDocx();
+                  if (val == 'split_pdf') _splitPagesPdf();
+                  if (val == 'long_img') _exportLongImage();
+                  if (val == 'ocr') _extractText();
+                  if (val == 'images') _exportAllPagesAsImages();
+                },
+                itemBuilder: (ctx) => const [
+                  PopupMenuItem(
+                    value: 'pdf',
+                    child: Row(children: [
+                      Icon(Icons.picture_as_pdf_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('Ekspor Berkas PDF'),
+                    ]),
+                  ),
+                  PopupMenuItem(
+                    value: 'docx',
+                    child: Row(children: [
+                      Icon(Icons.description_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('Ekspor ke Word (.docx)'),
+                    ]),
+                  ),
+                  PopupMenuItem(
+                    value: 'split_pdf',
+                    child: Row(children: [
+                      Icon(Icons.call_split_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('Split / Pilih Halaman PDF'),
+                    ]),
+                  ),
+                  PopupMenuItem(
+                    value: 'long_img',
+                    child: Row(children: [
+                      Icon(Icons.view_agenda_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('Jadikan Gambar Panjang'),
+                    ]),
+                  ),
+                  PopupMenuItem(
+                    value: 'ocr',
+                    child: Row(children: [
+                      Icon(Icons.text_fields_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('Lapisan Teks OCR'),
+                    ]),
+                  ),
+                  PopupMenuItem(
+                    value: 'images',
+                    child: Row(children: [
+                      Icon(Icons.photo_library_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('Bagikan Gambar Halaman'),
+                    ]),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
-      body: _isGridView ? _buildGridView() : _buildListView(),
-      // Bottom Action Bar persis CamScanner
-      bottomNavigationBar: Container(
-        height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          border: Border(top: BorderSide(color: theme.dividerColor, width: 0.8)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildBottomAction(
-              icon: Icons.camera_alt_outlined,
-              label: 'Tambah',
-              color: theme.colorScheme.primary,
-              onTap: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => CameraScanScreen(documentId: _document!.id),
-                  ),
-                );
-                _loadDocument();
-              },
+          body: _viewModel.isGridView
+              ? _buildGridView(doc)
+              : _buildListView(doc),
+          bottomNavigationBar: Container(
+            height: 64,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              border:
+                  Border(top: BorderSide(color: theme.dividerColor, width: 0.8)),
             ),
-            _buildBottomAction(
-              icon: Icons.picture_as_pdf,
-              label: 'PDF',
-              color: const Color(0xFFEF4444),
-              onTap: _exportPdf,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildBottomAction(
+                  icon: Icons.camera_alt_outlined,
+                  label: 'Tambah',
+                  color: theme.colorScheme.primary,
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CameraScanScreen(documentId: doc.id),
+                      ),
+                    );
+                    _viewModel.loadDocument();
+                  },
+                ),
+                _buildBottomAction(
+                  icon: Icons.picture_as_pdf,
+                  label: 'PDF',
+                  color: const Color(0xFFEF4444),
+                  onTap: _exportPdf,
+                ),
+                _buildBottomAction(
+                  icon: Icons.share,
+                  label: 'Bagikan',
+                  color: const Color(0xFF3B82F6),
+                  onTap: _shareDocument,
+                ),
+                _buildBottomAction(
+                  icon: Icons.sort,
+                  label: 'Urutan',
+                  color: const Color(0xFF10B981),
+                  onTap: () {
+                    if (_viewModel.isGridView) _viewModel.toggleGridView();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                            'Tahan dan geser ikon (≡) untuk mengubah urutan halaman'),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
-            _buildBottomAction(
-              icon: Icons.share,
-              label: 'Bagikan',
-              color: const Color(0xFF3B82F6),
-              onTap: _shareDocument,
-            ),
-            _buildBottomAction(
-              icon: Icons.sort,
-              label: 'Urutan',
-              color: const Color(0xFF10B981),
-              onTap: () {
-                setState(() => _isGridView = false);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Tahan dan geser item untuk mengubah urutan halaman'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -954,9 +641,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     required Color color,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Column(
@@ -964,63 +651,52 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           children: [
             Icon(icon, color: color, size: 22),
             const SizedBox(height: 3),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-            ),
+            Text(label,
+                style:
+                    const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
           ],
         ),
       ),
     );
   }
 
-  // Grid 2 Kolom Khas CamScanner (Thumbnail Besar & Bersih)
-  Widget _buildGridView() {
+  Widget _buildGridView(ScanDocument doc) {
     return GridView.builder(
       padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 220,
         crossAxisSpacing: 14,
         mainAxisSpacing: 14,
         childAspectRatio: 0.68,
       ),
-      itemCount: _document!.pages.length,
+      itemCount: doc.pages.length,
       itemBuilder: (context, index) {
-        final page = _document!.pages[index];
+        final page = doc.pages[index];
         return GestureDetector(
           onTap: () => _showPageActionSheet(page, index),
           child: Container(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Theme.of(context).dividerColor),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 4,
-                  offset: Offset(0, 2),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
                   child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(14)),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.file(
-                          File(page.processedImagePath),
-                          fit: BoxFit.cover,
-                        ),
-                        // Badge Nomor Halaman di Pojok Atas
+                        Image.file(File(page.processedImagePath),
+                            fit: BoxFit.cover),
                         Positioned(
                           top: 8,
                           left: 8,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: Colors.black54,
                               borderRadius: BorderRadius.circular(12),
@@ -1039,9 +715,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     ),
                   ),
                 ),
-                // Footer Informasi Halaman Rapi
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -1053,7 +729,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                           color: ArchTheme.textSecondary,
                         ),
                       ),
-                      const Icon(Icons.more_horiz, size: 16, color: ArchTheme.textSecondary),
+                      const Icon(Icons.more_horiz,
+                          size: 16, color: ArchTheme.textSecondary),
                     ],
                   ),
                 ),
@@ -1065,28 +742,21 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
-  // List View dengan Drag & Drop Reorder
-  Widget _buildListView() {
+  Widget _buildListView(ScanDocument doc) {
     return ReorderableListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: _document!.pages.length,
-      onReorderItem: (oldIndex, newIndex) async {
-        setState(() {
-          final page = _document!.pages.removeAt(oldIndex);
-          _document!.pages.insert(newIndex, page);
-          _document!.updatedAt = DateTime.now();
-        });
-        await DocumentStorageService.instance.saveDocument(_document!);
-      },
+      itemCount: doc.pages.length,
+      onReorderItem: _viewModel.reorderPages,
       itemBuilder: (context, index) {
-        final page = _document!.pages[index];
+        final page = doc.pages[index];
         return Card(
           key: ValueKey(page.id),
           margin: const EdgeInsets.only(bottom: 12),
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             leading: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(8),
               child: Image.file(
                 File(page.processedImagePath),
                 width: 48,
@@ -1100,7 +770,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             ),
             subtitle: Text(
               '${page.filter.label} • ${page.rotationDegrees}°',
-              style: const TextStyle(color: ArchTheme.textSecondary, fontSize: 12),
+              style:
+                  const TextStyle(color: ArchTheme.textSecondary, fontSize: 12),
             ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,

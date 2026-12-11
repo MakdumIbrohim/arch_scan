@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 typedef VersionC = Int32 Function();
@@ -8,6 +9,11 @@ typedef VersionDart = int Function();
 
 typedef DetectCornersC = Int32 Function(Pointer<Utf8>, Pointer<Float>);
 typedef DetectCornersDart = int Function(Pointer<Utf8>, Pointer<Float>);
+
+typedef DetectCornersLumaC = Int32 Function(
+    Pointer<Uint8>, Int32, Int32, Pointer<Float>);
+typedef DetectCornersLumaDart = int Function(
+    Pointer<Uint8>, int, int, Pointer<Float>);
 
 typedef ProcessPageC = Int32 Function(
     Pointer<Utf8>, Pointer<Utf8>, Pointer<Float>, Int32, Int32);
@@ -77,6 +83,7 @@ class ArchScanBridge {
   late final DynamicLibrary _lib;
   late final VersionDart _versionFn;
   late final DetectCornersDart _detectCornersFn;
+  DetectCornersLumaDart? _detectCornersLumaFn;
   late final ProcessPageDart _processPageFn;
   late final GeneratePdfDart _generatePdfFn;
   late final GenerateSearchablePdfDart _generateSearchablePdfFn;
@@ -140,6 +147,13 @@ class ArchScanBridge {
           .lookupFunction<InpaintMaskC, InpaintMaskDart>('arch_scan_inpaint_mask');
       _splitBookFn = _lib
           .lookupFunction<SplitBookC, SplitBookDart>('arch_scan_split_book');
+      try {
+        _detectCornersLumaFn =
+            _lib.lookupFunction<DetectCornersLumaC, DetectCornersLumaDart>(
+                'arch_scan_detect_corners_luma');
+      } catch (_) {
+        _detectCornersLumaFn = null;
+      }
       _initialized = true;
     } catch (e) {
       // ignore: avoid_print
@@ -187,6 +201,33 @@ class ArchScanBridge {
       ];
     } finally {
       calloc.free(pathPtr);
+      calloc.free(pointsPtr);
+    }
+  }
+
+  /// Fast live-stream corner detection from a downsampled 8-bit luma buffer.
+  List<Point2D>? detectCornersFromLuma(
+      Uint8List lumaBytes, int width, int height) {
+    final fn = _detectCornersLumaFn;
+    if (!_initialized || fn == null || lumaBytes.length < width * height) {
+      return null;
+    }
+
+    final lumaPtr = calloc<Uint8>(lumaBytes.length);
+    final pointsPtr = calloc<Float>(8);
+    try {
+      lumaPtr.asTypedList(lumaBytes.length).setAll(0, lumaBytes);
+      final res = fn(lumaPtr, width, height, pointsPtr);
+      if (res != 0) return null;
+
+      return [
+        Point2D(pointsPtr[0], pointsPtr[1]),
+        Point2D(pointsPtr[2], pointsPtr[3]),
+        Point2D(pointsPtr[4], pointsPtr[5]),
+        Point2D(pointsPtr[6], pointsPtr[7]),
+      ];
+    } finally {
+      calloc.free(lumaPtr);
       calloc.free(pointsPtr);
     }
   }

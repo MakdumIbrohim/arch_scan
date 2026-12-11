@@ -5,6 +5,9 @@ use image::{imageops, DynamicImage, GenericImageView};
 /// Returns normalized coordinates (0.0 to 1.0 relative to image width and height).
 pub fn detect_document_corners(img: &DynamicImage) -> [Point; 4] {
     let (orig_w, orig_h) = img.dimensions();
+    if orig_w < 3 || orig_h < 3 {
+        return default_corners();
+    }
 
     // Downscale for fast edge detection
     let max_dim = 500u32;
@@ -19,42 +22,58 @@ pub fn detect_document_corners(img: &DynamicImage) -> [Point; 4] {
 
     let small = img.resize_exact(small_w, small_h, imageops::FilterType::Nearest);
     let luma = small.to_luma8();
+    detect_corners_from_luma_bytes(luma.as_raw(), small_w, small_h)
+}
 
-    // Simple Sobel gradient magnitude
+fn default_corners() -> [Point; 4] {
+    [
+        Point::new(0.05, 0.05),
+        Point::new(0.95, 0.05),
+        Point::new(0.95, 0.95),
+        Point::new(0.05, 0.95),
+    ]
+}
+
+/// Fast Sobel-based 4-corner detection directly on raw 8-bit grayscale luma bytes.
+pub fn detect_corners_from_luma_bytes(luma: &[u8], w: u32, h: u32) -> [Point; 4] {
+    if w < 10 || h < 10 || luma.len() < (w * h) as usize {
+        return default_corners();
+    }
+
+    let stride = w as usize;
     let mut edge_points = Vec::new();
-    let threshold = 55u32;
+    let threshold = 55i32;
 
-    for y in 1..(small_h - 1) {
-        for x in 1..(small_w - 1) {
-            let gx = (luma.get_pixel(x + 1, y - 1)[0] as i32
-                + 2 * luma.get_pixel(x + 1, y)[0] as i32
-                + luma.get_pixel(x + 1, y + 1)[0] as i32)
-                - (luma.get_pixel(x - 1, y - 1)[0] as i32
-                    + 2 * luma.get_pixel(x - 1, y)[0] as i32
-                    + luma.get_pixel(x - 1, y + 1)[0] as i32);
+    for y in 1..(h as usize - 1) {
+        let row_prev = (y - 1) * stride;
+        let row_curr = y * stride;
+        let row_next = (y + 1) * stride;
 
-            let gy = (luma.get_pixel(x - 1, y + 1)[0] as i32
-                + 2 * luma.get_pixel(x, y + 1)[0] as i32
-                + luma.get_pixel(x + 1, y + 1)[0] as i32)
-                - (luma.get_pixel(x - 1, y - 1)[0] as i32
-                    + 2 * luma.get_pixel(x, y - 1)[0] as i32
-                    + luma.get_pixel(x + 1, y - 1)[0] as i32);
+        for x in 1..(w as usize - 1) {
+            let gx = (luma[row_prev + x + 1] as i32
+                + 2 * luma[row_curr + x + 1] as i32
+                + luma[row_next + x + 1] as i32)
+                - (luma[row_prev + x - 1] as i32
+                    + 2 * luma[row_curr + x - 1] as i32
+                    + luma[row_next + x - 1] as i32);
 
-            let mag = (gx.abs() + gy.abs()) as u32;
+            let gy = (luma[row_next + x - 1] as i32
+                + 2 * luma[row_next + x] as i32
+                + luma[row_next + x + 1] as i32)
+                - (luma[row_prev + x - 1] as i32
+                    + 2 * luma[row_prev + x] as i32
+                    + luma[row_prev + x + 1] as i32);
+
+            let mag = gx.abs() + gy.abs();
             if mag > threshold {
-                edge_points.push((x as f32 / small_w as f32, y as f32 / small_h as f32));
+                edge_points.push((x as f32 / w as f32, y as f32 / h as f32));
             }
         }
     }
 
     // If too few edges, return safe 5% inset rectangle
-    if edge_points.len() < 50 {
-        return [
-            Point::new(0.05, 0.05),
-            Point::new(0.95, 0.05),
-            Point::new(0.95, 0.95),
-            Point::new(0.05, 0.95),
-        ];
+    if edge_points.len() < 40 {
+        return default_corners();
     }
 
     // Find extreme corners:

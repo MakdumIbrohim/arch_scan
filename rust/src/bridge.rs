@@ -1,4 +1,4 @@
-use crate::detection::detect_document_corners;
+use crate::detection::{detect_corners_from_luma_bytes, detect_document_corners};
 use crate::enhancement::{apply_filter, apply_rotation, FilterType};
 use crate::pdf::{
     create_pdf_from_images, create_searchable_pdf, create_searchable_pdf_with_config, PageSpec,
@@ -50,6 +50,44 @@ pub extern "C" fn arch_scan_detect_corners(
     }
 
     0
+}
+
+/// Fast live corner detection directly from an 8-bit grayscale luma buffer.
+/// `out_points` must point to an array of 8 floats (4 * (x, y)).
+/// Returns 0 on success, -1 on invalid arguments.
+#[no_mangle]
+pub extern "C" fn arch_scan_detect_corners_luma(
+    luma_ptr: *const u8,
+    width: i32,
+    height: i32,
+    out_points: *mut f32,
+) -> i32 {
+    if luma_ptr.is_null() || out_points.is_null() || width <= 0 || height <= 0 {
+        return -1;
+    }
+
+    let len = (width as usize).saturating_mul(height as usize);
+    let result = std::panic::catch_unwind(|| {
+        let slice = unsafe { std::slice::from_raw_parts(luma_ptr, len) };
+        detect_corners_from_luma_bytes(slice, width as u32, height as u32)
+    });
+
+    match result {
+        Ok(corners) => {
+            unsafe {
+                *out_points.add(0) = corners[0].x;
+                *out_points.add(1) = corners[0].y;
+                *out_points.add(2) = corners[1].x;
+                *out_points.add(3) = corners[1].y;
+                *out_points.add(4) = corners[2].x;
+                *out_points.add(5) = corners[2].y;
+                *out_points.add(6) = corners[3].x;
+                *out_points.add(7) = corners[3].y;
+            }
+            0
+        }
+        Err(_) => -2,
+    }
 }
 
 /// Process a single scanned page: perspective crop + rotation + enhancement filter.

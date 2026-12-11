@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:camera/camera.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +36,10 @@ class _CameraScanScreenState extends State<CameraScanScreen>
   FlashMode _flashMode = FlashMode.off;
   bool _isTakingPicture = false;
   bool _autoEnhance = true;
+  bool _showLiveEdgePreview = true;
+  bool _isDetectingFrame = false;
+  int _lastDetectMs = 0;
+  List<Point2D>? _liveCorners;
   ResolutionPreset _currentResolution = ResolutionPreset.veryHigh;
   String _activeMode = 'Scan'; // 'Kode QR', 'Tanda tangani', 'Scan', 'Hapus Cerdas', 'Kartu ID'
 
@@ -126,6 +131,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
           _permissionDenied = false;
           _errorMessage = null;
         });
+        _startLiveEdgeStream();
       }
     } catch (e) {
       if (mounted) {
@@ -237,6 +243,27 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                 ),
               ),
               ListTile(
+                leading: const Icon(Icons.crop_free, color: Colors.white70),
+                title: const Text('Preview Crop Langsung',
+                    style: TextStyle(color: Colors.white, fontSize: 14)),
+                trailing: Switch(
+                  value: _showLiveEdgePreview,
+                  activeThumbColor: const Color(0xFF10B981),
+                  onChanged: (val) async {
+                    setState(() {
+                      _showLiveEdgePreview = val;
+                      if (!val) _liveCorners = null;
+                    });
+                    if (val) {
+                      await _startLiveEdgeStream();
+                    } else {
+                      await _stopLiveEdgeStream();
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                ),
+              ),
+              ListTile(
                 leading: const Icon(Icons.hd_outlined, color: Colors.white70),
                 title: const Text('Kualitas Bidik',
                     style: TextStyle(color: Colors.white, fontSize: 14)),
@@ -278,6 +305,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
     if (_controller != null && _controller!.value.isInitialized) {
       try {
         setState(() => _isTakingPicture = true);
+        await _stopLiveEdgeStream();
         final XFile file = await _controller!.takePicture();
         capturedPath = file.path;
       } catch (e) {
@@ -287,7 +315,10 @@ class _CameraScanScreenState extends State<CameraScanScreen>
           );
         }
       } finally {
-        if (mounted) setState(() => _isTakingPicture = false);
+        if (mounted) {
+          setState(() => _isTakingPicture = false);
+          _startLiveEdgeStream();
+        }
       }
     } else {
       final picked = await _picker.pickImage(source: ImageSource.camera);
@@ -658,6 +689,133 @@ class _CameraScanScreenState extends State<CameraScanScreen>
     }
   }
 
+  Future<void> _startLiveEdgeStream() async {
+    final ctrl = _controller;
+    if (ctrl == null || !ctrl.value.isInitialized || !_showLiveEdgePreview) {
+      return;
+    }
+    if (ctrl.value.isStreamingImages) return;
+    try {
+      await ctrl.startImageStream(_onCameraFrame);
+    } catch (_) {
+      // Image stream may not be supported on some desktop webcams
+    }
+  }
+
+  Future<void> _stopLiveEdgeStream() async {
+    final ctrl = _controller;
+    if (ctrl == null || !ctrl.value.isInitialized) return;
+    if (!ctrl.value.isStreamingImages) return;
+    try {
+      await ctrl.stopImageStream();
+    } catch (_) {}
+  }
+
+  void _onCameraFrame(CameraImage image) {
+    if (!mounted ||
+        !_showLiveEdgePreview ||
+        _isTakingPicture ||
+        _isDetectingFrame) {
+      return;
+    }
+    if (_activeMode != 'Scan' && _activeMode != 'Buku') return;
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastDetectMs < 320) return;
+    _lastDetectMs = now;
+
+    if (image.planes.isEmpty) return;
+    _isDetectingFrame = true;
+
+    try {
+      final yPlane = image.planes[0];
+      final srcW = image.width;
+      final srcH = image.height;
+      final rowStride = yPlane.bytesPerRow;
+      final bytes = yPlane.bytes;
+
+      // Downsample to ~120px on the shorter side for ultra-fast detection
+      final step = (srcW > srcH ? srcW / 140 : srcH / 140).ceil().clamp(1, 12);
+      final dstW = (srcW ~/ step).clamp(16, 200);
+      final dstH = (srcH ~/ step).clamp(16, 200);
+
+      final sensorOrientation =
+          _controller?.description.sensorOrientation ?? 0;
+      final luma = Uint8List(dstW * dstH);
+
+      // Copy and rotate into upright display orientation if sensor is 90/270
+      if (sensorOrientation == 90) {
+        final rotLuma = Uint8List(dstW * dstH);
+        for (int dy = 0; dy < dstH; dy++) {
+          final sy = dy * step;
+          final rowOffset = sy * rowStride;
+          for (int dx = 0; dx < dstW; dx++) {
+            final sx = dx * step;
+            final val = bytes[rowOffset + sx];
+            // Rotate 90 CW: (dx, dy) -> (dstH - 1 - dy, dx) in (dstH x dstW)
+            final rx = dstH - 1 - dy;
+            final ry = dx;
+            rotLuma[ry * dstH + rx] = val;
+          }
+        }
+        final detected = ArchScanBridge.instance
+            .detectCornersFromLuma(rotLuma, dstH, dstW);
+        _updateLiveCorners(detected);
+      } else if (sensorOrientation == 270) {
+        final rotLuma = Uint8List(dstW * dstH);
+        for (int dy = 0; dy < dstH; dy++) {
+          final sy = dy * step;
+          final rowOffset = sy * rowStride;
+          for (int dx = 0; dx < dstW; dx++) {
+            final sx = dx * step;
+            final val = bytes[rowOffset + sx];
+            final rx = dy;
+            final ry = dstW - 1 - dx;
+            rotLuma[ry * dstH + rx] = val;
+          }
+        }
+        final detected = ArchScanBridge.instance
+            .detectCornersFromLuma(rotLuma, dstH, dstW);
+        _updateLiveCorners(detected);
+      } else {
+        for (int dy = 0; dy < dstH; dy++) {
+          final sy = dy * step;
+          final rowOffset = sy * rowStride;
+          for (int dx = 0; dx < dstW; dx++) {
+            luma[dy * dstW + dx] = bytes[rowOffset + dx * step];
+          }
+        }
+        final detected =
+            ArchScanBridge.instance.detectCornersFromLuma(luma, dstW, dstH);
+        _updateLiveCorners(detected);
+      }
+    } catch (_) {
+      // Ignore transient frame errors
+    } finally {
+      _isDetectingFrame = false;
+    }
+  }
+
+  void _updateLiveCorners(List<Point2D>? detected) {
+    if (detected == null || detected.length != 4 || !mounted) return;
+    setState(() {
+      if (_liveCorners == null || _liveCorners!.length != 4) {
+        _liveCorners = detected;
+      } else {
+        // Smooth exponential moving average so the crop preview glides smoothly
+        const alpha = 0.45;
+        _liveCorners = List.generate(4, (i) {
+          final old = _liveCorners![i];
+          final cur = detected[i];
+          return Point2D(
+            old.x + (cur.x - old.x) * alpha,
+            old.y + (cur.y - old.y) * alpha,
+          );
+        });
+      }
+    });
+  }
+
   IconData _getFlashIcon() {
     switch (_flashMode) {
       case FlashMode.torch:
@@ -680,12 +838,22 @@ class _CameraScanScreenState extends State<CameraScanScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Live hardware camera preview (polos tanpa garis reticle seperti di CamScanner asli)
-          if (_isCameraInitialized && _controller != null)
+          // 1. Live hardware camera preview + Live Edge Detection Crop Preview
+          if (_isCameraInitialized && _controller != null) ...[
             Positioned.fill(
               child: CameraPreview(_controller!),
-            )
-          else if (_permissionDenied)
+            ),
+            if (_showLiveEdgePreview &&
+                _liveCorners != null &&
+                (_activeMode == 'Scan' || _activeMode == 'Buku'))
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _LiveQuadOverlayPainter(corners: _liveCorners!),
+                  ),
+                ),
+              ),
+          ] else if (_permissionDenied)
             Center(
               child: Container(
                 margin: const EdgeInsets.all(24),
@@ -1308,4 +1476,47 @@ class _CameraScanScreenState extends State<CameraScanScreen>
       ),
     );
   }
+}
+
+class _LiveQuadOverlayPainter extends CustomPainter {
+  final List<Point2D> corners;
+  const _LiveQuadOverlayPainter({required this.corners});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (corners.length != 4) return;
+
+    final pts = corners
+        .map((c) => Offset(c.x * size.width, c.y * size.height))
+        .toList();
+
+    final path = Path()
+      ..moveTo(pts[0].dx, pts[0].dy)
+      ..lineTo(pts[1].dx, pts[1].dy)
+      ..lineTo(pts[2].dx, pts[2].dy)
+      ..lineTo(pts[3].dx, pts[3].dy)
+      ..close();
+
+    final fillPaint = Paint()
+      ..color = const Color(0xFF10B981).withValues(alpha: 0.14)
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(path, fillPaint);
+
+    final strokePaint = Paint()
+      ..color = const Color(0xFF10B981)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5;
+    canvas.drawPath(path, strokePaint);
+
+    final dotPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+    for (final p in pts) {
+      canvas.drawCircle(p, 5.5, strokePaint);
+      canvas.drawCircle(p, 4.0, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiveQuadOverlayPainter oldDelegate) => true;
 }

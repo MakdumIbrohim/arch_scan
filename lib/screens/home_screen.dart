@@ -534,9 +534,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             )
           : bodyContent,
-      floatingActionButton: _currentTabIndex == 0
-          ? null
-          : FloatingActionButton(
+      floatingActionButton: _currentTabIndex == 1
+          ? FloatingActionButton(
               onPressed: () async {
                 await Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const CameraScanScreen()),
@@ -544,7 +543,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 _refresh();
               },
               child: const Icon(Icons.camera_alt),
-            ),
+            )
+          : null,
       bottomNavigationBar: _selectedDocIds.isNotEmpty
           ? _buildBatchActionBar()
           : (isDesktop
@@ -1611,7 +1611,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final themeService = ThemeService.instance;
 
     final accentColors = [
-      {'name': 'Blue', 'color': const Color(0xFF2563EB)},
+      {'name': 'Blue', 'color': const Color(0xFF1D4ED8)},
       {'name': 'Teal', 'color': const Color(0xFF0D9488)},
       {'name': 'Cyan', 'color': const Color(0xFF0284C7)},
       {'name': 'Purple', 'color': const Color(0xFF7C3AED)},
@@ -1619,7 +1619,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         const Text(
           'Pengaturan',
@@ -1720,6 +1720,8 @@ class _HomeScreenState extends State<HomeScreen> {
         // Section: Pengaturan Pindai & PDF
         _buildSettingsSectionHeader('PEMINDAIAN & DOKUMEN'),
         Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
               ListTile(
@@ -1749,7 +1751,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 },
               ),
-              const Divider(),
+              const Divider(indent: 16, endIndent: 16),
               ListTile(
                 title: const Text('Ukuran Kertas PDF'),
                 subtitle: Text(themeService.defaultPaperSize.label),
@@ -1777,7 +1779,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 },
               ),
-              const Divider(),
+              const Divider(indent: 16, endIndent: 16),
               ListTile(
                 title: const Text('Kualitas Ekspor PDF'),
                 subtitle: Text(themeService.defaultQuality.label),
@@ -1813,6 +1815,8 @@ class _HomeScreenState extends State<HomeScreen> {
         // Section: Penyimpanan & Cache
         _buildSettingsSectionHeader('PENYIMPANAN & CACHE'),
         Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
               ListTile(

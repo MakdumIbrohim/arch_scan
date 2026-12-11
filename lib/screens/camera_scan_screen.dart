@@ -107,7 +107,8 @@ class _CameraScanScreenState extends State<CameraScanScreen>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Gagal inisialisasi kamera: $e';
+          _errorMessage =
+              'Kamera langsung tidak tersedia di perangkat ini.\nGunakan "Pilih dari Galeri" untuk memindai.';
         });
       }
     }
@@ -136,7 +137,8 @@ class _CameraScanScreenState extends State<CameraScanScreen>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Gagal membuka kamera: $e';
+          _errorMessage =
+              'Kamera langsung tidak tersedia di perangkat ini.\nGunakan "Pilih dari Galeri" untuk memindai.';
         });
       }
     }
@@ -229,13 +231,13 @@ class _CameraScanScreenState extends State<CameraScanScreen>
               ListTile(
                 leading: Icon(
                   _autoEnhance ? Icons.auto_awesome : Icons.auto_awesome_outlined,
-                  color: const Color(0xFF10B981),
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 title: const Text('Penyempurnaan Otomatis (Magic Color)',
                     style: TextStyle(color: Colors.white, fontSize: 14)),
                 trailing: Switch(
                   value: _autoEnhance,
-                  activeThumbColor: const Color(0xFF10B981),
+                  activeThumbColor: Theme.of(context).colorScheme.primary,
                   onChanged: (val) {
                     setState(() => _autoEnhance = val);
                     Navigator.pop(ctx);
@@ -248,7 +250,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                     style: TextStyle(color: Colors.white, fontSize: 14)),
                 trailing: Switch(
                   value: _showLiveEdgePreview,
-                  activeThumbColor: const Color(0xFF10B981),
+                  activeThumbColor: Theme.of(context).colorScheme.primary,
                   onChanged: (val) async {
                     setState(() {
                       _showLiveEdgePreview = val;
@@ -630,7 +632,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
               color: const Color(0xFF27272A),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: const Color(0xFF10B981), size: 24),
+            child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 24),
           ),
           const SizedBox(height: 6),
           Text(
@@ -831,7 +833,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
 
   @override
   Widget build(BuildContext context) {
-    const tealAccent = Color(0xFF10B981);
+    final tealAccent = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -849,7 +851,10 @@ class _CameraScanScreenState extends State<CameraScanScreen>
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
-                    painter: _LiveQuadOverlayPainter(corners: _liveCorners!),
+                    painter: _LiveQuadOverlayPainter(
+                      corners: _liveCorners!,
+                      accentColor: tealAccent,
+                    ),
                   ),
                 ),
               ),
@@ -866,7 +871,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.camera_alt_outlined,
                       size: 54,
                       color: tealAccent,
@@ -936,7 +941,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                       label: const Text('Pilih dari Galeri'),
                     ),
                   ] else ...[
-                    const CircularProgressIndicator(color: tealAccent),
+                    CircularProgressIndicator(color: tealAccent),
                     const SizedBox(height: 16),
                     const Text(
                       'Membuka kamera hardware...',
@@ -962,9 +967,12 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                     colors: [Colors.black.withValues(alpha: 0.75), Colors.transparent],
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 960),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
                     // Close button (X)
                     IconButton(
                       icon: const Icon(Icons.close, color: Colors.white, size: 26),
@@ -1062,6 +1070,8 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                     ),
                   ],
                 ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -1079,15 +1089,15 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                         decoration: BoxDecoration(
                           color: const Color(0xCC000000),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.tealAccent.withValues(alpha: 0.5)),
+                          border: Border.all(color: tealAccent.withValues(alpha: 0.6)),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.auto_stories, size: 16, color: Colors.tealAccent),
-                            SizedBox(width: 8),
-                            Text(
-                              'Posisikan punggung buku di garis hijau tengah',
+                            Icon(Icons.auto_stories, size: 16, color: tealAccent),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'Posisikan punggung buku di garis tengah',
                               style: TextStyle(
                                   color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                             ),
@@ -1119,7 +1129,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                             ),
                             Container(
                               width: 3,
-                              color: Colors.tealAccent,
+                              color: tealAccent,
                             ),
                             Expanded(
                               child: Container(
@@ -1195,55 +1205,57 @@ class _CameraScanScreenState extends State<CameraScanScreen>
             bottom: 110,
             left: 0,
             right: 0,
-            child: SizedBox(
-              height: 38,
-              child: ListView(
+            child: Center(
+              child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  _buildCarouselItem(
-                    label: 'Kode QR',
-                    hasBadge: true,
-                    isSelected: _activeMode == 'Kode QR',
-                    onTap: () => _onModeSelected('Kode QR'),
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCarouselItem(
-                    label: 'Tanda tangan',
-                    hasBadge: true,
-                    isSelected: _activeMode == 'Tanda tangani',
-                    onTap: () => _onModeSelected('Tanda tangani'),
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCarouselItem(
-                    label: 'Scan',
-                    hasBadge: false,
-                    isSelected: _activeMode == 'Scan',
-                    onTap: () => _onModeSelected('Scan'),
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCarouselItem(
-                    label: 'Buku',
-                    hasBadge: false,
-                    isSelected: _activeMode == 'Buku',
-                    onTap: () => _onModeSelected('Buku'),
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCarouselItem(
-                    label: 'Hapus Cerdas',
-                    hasBadge: false,
-                    isSelected: _activeMode == 'Hapus Cerdas',
-                    onTap: () => _onModeSelected('Hapus Cerdas'),
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCarouselItem(
-                    label: 'Kartu ID',
-                    hasBadge: false,
-                    isSelected: _activeMode == 'Kartu ID',
-                    onTap: () => _onModeSelected('Kartu ID'),
-                  ),
-                ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildCarouselItem(
+                      label: 'Kode QR',
+                      hasBadge: true,
+                      isSelected: _activeMode == 'Kode QR',
+                      onTap: () => _onModeSelected('Kode QR'),
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCarouselItem(
+                      label: 'Tanda tangan',
+                      hasBadge: true,
+                      isSelected: _activeMode == 'Tanda tangani',
+                      onTap: () => _onModeSelected('Tanda tangani'),
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCarouselItem(
+                      label: 'Scan',
+                      hasBadge: false,
+                      isSelected: _activeMode == 'Scan',
+                      onTap: () => _onModeSelected('Scan'),
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCarouselItem(
+                      label: 'Buku',
+                      hasBadge: false,
+                      isSelected: _activeMode == 'Buku',
+                      onTap: () => _onModeSelected('Buku'),
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCarouselItem(
+                      label: 'Hapus Cerdas',
+                      hasBadge: false,
+                      isSelected: _activeMode == 'Hapus Cerdas',
+                      onTap: () => _onModeSelected('Hapus Cerdas'),
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCarouselItem(
+                      label: 'Kartu ID',
+                      hasBadge: false,
+                      isSelected: _activeMode == 'Kartu ID',
+                      onTap: () => _onModeSelected('Kartu ID'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1265,9 +1277,12 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                     colors: [Colors.black87, Colors.transparent],
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 960),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
                     // Kiri: Semua Fitur (Lebar pasti 68)
                     SizedBox(
                       width: 68,
@@ -1387,7 +1402,9 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                               ),
                             ),
                     ),
-                  ],
+                    ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1430,7 +1447,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
     required bool isSelected,
     required VoidCallback onTap,
   }) {
-    const teal = Color(0xFF10B981);
+    final teal = Theme.of(context).colorScheme.primary;
 
     return GestureDetector(
       onTap: onTap,
@@ -1480,7 +1497,11 @@ class _CameraScanScreenState extends State<CameraScanScreen>
 
 class _LiveQuadOverlayPainter extends CustomPainter {
   final List<Point2D> corners;
-  const _LiveQuadOverlayPainter({required this.corners});
+  final Color accentColor;
+  const _LiveQuadOverlayPainter({
+    required this.corners,
+    required this.accentColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1498,12 +1519,12 @@ class _LiveQuadOverlayPainter extends CustomPainter {
       ..close();
 
     final fillPaint = Paint()
-      ..color = const Color(0xFF10B981).withValues(alpha: 0.14)
+      ..color = accentColor.withValues(alpha: 0.14)
       ..style = PaintingStyle.fill;
     canvas.drawPath(path, fillPaint);
 
     final strokePaint = Paint()
-      ..color = const Color(0xFF10B981)
+      ..color = accentColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5;
     canvas.drawPath(path, strokePaint);

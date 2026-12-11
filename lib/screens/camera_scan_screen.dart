@@ -1,16 +1,17 @@
-import 'dart:typed_data';
 import 'package:camera/camera.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:share_plus/share_plus.dart';
 import '../core/bridge/arch_scan_bridge.dart';
 import '../widgets/signature_pad.dart';
 import 'crop_screen.dart';
 import 'batch_process_screen.dart';
 import 'id_card_scan_screen.dart';
-import 'qr_screen.dart';
 import 'erase_screen.dart';
 
 class CameraScanScreen extends StatefulWidget {
@@ -40,6 +41,8 @@ class _CameraScanScreenState extends State<CameraScanScreen>
   bool _isDetectingFrame = false;
   int _lastDetectMs = 0;
   List<Point2D>? _liveCorners;
+  MobileScannerController? _qrController;
+  String? _qrResult;
   ResolutionPreset _currentResolution = ResolutionPreset.veryHigh;
   String _activeMode = 'Scan'; // 'Kode QR', 'Tanda tangani', 'Scan', 'Hapus Cerdas', 'Kartu ID'
 
@@ -54,6 +57,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _controller?.dispose();
+    _qrController?.dispose();
     super.dispose();
   }
 
@@ -145,6 +149,18 @@ class _CameraScanScreenState extends State<CameraScanScreen>
   }
 
   Future<void> _cycleFlashMode() async {
+    if (_activeMode == 'Kode QR' && _qrController != null) {
+      try {
+        await _qrController!.toggleTorch();
+        if (mounted) {
+          setState(() {
+            _flashMode =
+                _flashMode == FlashMode.torch ? FlashMode.off : FlashMode.torch;
+          });
+        }
+      } catch (_) {}
+      return;
+    }
     if (_controller == null || !_controller!.value.isInitialized) return;
     try {
       FlashMode next;
@@ -420,7 +436,49 @@ class _CameraScanScreenState extends State<CameraScanScreen>
     }
   }
 
+  void _onQrDetect(BarcodeCapture capture) {
+    if (_qrResult != null || _activeMode != 'Kode QR') return;
+    for (final barcode in capture.barcodes) {
+      final rawVal = barcode.rawValue ?? barcode.displayValue;
+      if (rawVal != null && rawVal.trim().isNotEmpty) {
+        HapticFeedback.mediumImpact();
+        setState(() => _qrResult = rawVal.trim());
+        break;
+      }
+    }
+  }
+
   Future<void> _pickFromGallery() async {
+    if (_activeMode == 'Kode QR') {
+      final picked = await _picker.pickImage(source: ImageSource.gallery);
+      if (picked == null || !mounted) return;
+      try {
+        final capture = await _qrController?.analyzeImage(picked.path);
+        if (capture != null && capture.barcodes.isNotEmpty) {
+          final rawVal = capture.barcodes.first.rawValue ??
+              capture.barcodes.first.displayValue;
+          if (rawVal != null && rawVal.trim().isNotEmpty) {
+            setState(() => _qrResult = rawVal.trim());
+            return;
+          }
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Tidak ada Kode QR / Barcode terdeteksi pada gambar'),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal memindai QR dari gambar: $e')),
+          );
+        }
+      }
+      return;
+    }
+
     if (_isBatchMode) {
       final pickedList = await _picker.pickMultiImage();
       if (pickedList.isEmpty || !mounted) return;
@@ -566,11 +624,7 @@ class _CameraScanScreenState extends State<CameraScanScreen>
                     label: 'Kode QR',
                     onTap: () {
                       Navigator.pop(ctx);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const QrScannerScreen()),
-                      );
+                      _onModeSelected('Kode QR');
                     },
                   ),
                   _buildFeatureIcon(
@@ -647,18 +701,39 @@ class _CameraScanScreenState extends State<CameraScanScreen>
     );
   }
 
-  void _onModeSelected(String mode) {
+  Future<void> _onModeSelected(String mode) async {
     if (mode == _activeMode) return;
+    final prevMode = _activeMode;
     setState(() => _activeMode = mode);
 
     if (mode == 'Kode QR') {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const QrScannerScreen()),
-      ).then((_) {
-        if (mounted) setState(() => _activeMode = 'Scan');
-      });
-    } else if (mode == 'Kartu ID') {
+      await _stopLiveEdgeStream();
+      await _controller?.dispose();
+      _controller = null;
+      if (mounted) {
+        setState(() {
+          _isCameraInitialized = false;
+          _liveCorners = null;
+          _qrResult = null;
+          _qrController = MobileScannerController(
+            detectionSpeed: DetectionSpeed.normal,
+            facing: CameraFacing.back,
+            torchEnabled: _flashMode == FlashMode.torch,
+          );
+        });
+      }
+      return;
+    }
+
+    if (prevMode == 'Kode QR') {
+      await _qrController?.dispose();
+      _qrController = null;
+      _qrResult = null;
+      await _initCameraWithPermission();
+      if (!mounted) return;
+    }
+
+    if (mode == 'Kartu ID') {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const IdCardScanScreen()),
@@ -840,8 +915,154 @@ class _CameraScanScreenState extends State<CameraScanScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Live hardware camera preview + Live Edge Detection Crop Preview
-          if (_isCameraInitialized && _controller != null) ...[
+          // 1. Live hardware camera preview OR embedded QR Scanner
+          if (_activeMode == 'Kode QR' && _qrController != null) ...[
+            Positioned.fill(
+              child: MobileScanner(
+                controller: _qrController!,
+                onDetect: _onQrDetect,
+                errorBuilder: (ctx, err) => Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.qr_code_scanner,
+                          size: 48, color: Colors.white54),
+                      const SizedBox(height: 12),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 24.0),
+                        child: Text(
+                          'Kamera QR langsung tidak tersedia di perangkat ini.\nGunakan "Pilih dari Galeri" untuk memindai gambar QR.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: _pickFromGallery,
+                        icon: const Icon(Icons.photo_library),
+                        label: const Text('Pilih dari Galeri'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Centered QR Reticle inside CameraScanScreen
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 110),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 220,
+                      height: 220,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _qrResult != null ? tealAccent : Colors.white,
+                          width: 2.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_qrResult == null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: const Text(
+                          'Arahkan kamera ke Kode QR / Barcode',
+                          style: TextStyle(color: Colors.white, fontSize: 12),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (_qrResult != null)
+              Positioned(
+                bottom: 170,
+                left: 20,
+                right: 20,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xF0111827),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: tealAccent, width: 1.2),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Hasil Scan QR',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          SelectableText(
+                            _qrResult!,
+                            style: TextStyle(
+                              color: tealAccent,
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () {
+                                  Clipboard.setData(
+                                      ClipboardData(text: _qrResult!));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content:
+                                            Text('Teks disalin ke clipboard')),
+                                  );
+                                },
+                                icon: const Icon(Icons.copy, size: 16),
+                                label: const Text('Salin'),
+                              ),
+                              TextButton.icon(
+                                onPressed: () {
+                                  SharePlus.instance.share(
+                                    ShareParams(
+                                      text: _qrResult!,
+                                      subject: 'Hasil Scan QR',
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.share, size: 16),
+                                label: const Text('Bagikan'),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    setState(() => _qrResult = null),
+                                child: const Text('Scan Lagi'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ] else if (_isCameraInitialized && _controller != null) ...[
             Positioned.fill(
               child: CameraPreview(_controller!),
             ),
@@ -1160,8 +1381,9 @@ class _CameraScanScreenState extends State<CameraScanScreen>
               ),
             ),
 
-          // 3. Floating Pill Selector: [ Satu Halaman | Beberapa Halaman ]
-          Positioned(
+          // 3. Floating Pill Selector: [ Satu | Batch ] (hidden in QR mode)
+          if (_activeMode != 'Kode QR')
+            Positioned(
             bottom: 160,
             left: 0,
             right: 0,

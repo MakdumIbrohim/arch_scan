@@ -193,15 +193,29 @@ class DocumentsTabView extends StatelessWidget {
     final activeFolder = viewModel.activeFolder;
     final categoryDocs = viewModel.categoryDocuments;
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final subColor =
+        isDark ? ArchTheme.darkTextSecondary : ArchTheme.lightTextSecondary;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              activeFolder != null ? activeFolder.name : 'Semua Dokumen',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              activeFolder != null
+                  ? activeFolder.name
+                  : '${categoryDocs.length} dokumen',
+              style: TextStyle(
+                fontSize: activeFolder != null ? 16 : 13,
+                fontWeight:
+                    activeFolder != null ? FontWeight.w700 : FontWeight.w500,
+                color: activeFolder != null
+                    ? theme.colorScheme.onSurface
+                    : subColor,
+              ),
             ),
             Row(
               children: [
@@ -211,16 +225,39 @@ class DocumentsTabView extends StatelessWidget {
                     tooltip: 'Kunci Folder Kembali',
                     onPressed: () => viewModel.lockFolder(activeFolder.id),
                   ),
-                TextButton.icon(
-                  onPressed: () => _showCreateFolderDialog(context),
-                  icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-                  label: const Text('Folder'),
+                Material(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _showCreateFolderDialog(context),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.create_new_folder_outlined,
+                              size: 16, color: theme.colorScheme.primary),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Folder',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -229,20 +266,10 @@ class DocumentsTabView extends StatelessWidget {
                 final isSel = viewModel.selectedCategory == cat;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8.0),
-                  child: ChoiceChip(
-                    label: Text(cat),
+                  child: _FolderFilterPill(
+                    label: cat,
                     selected: isSel,
-                    selectedColor: Theme.of(context).colorScheme.primary,
-                    labelStyle: TextStyle(
-                      color: isSel
-                          ? Colors.white
-                          : (Theme.of(context).brightness == Brightness.dark
-                              ? ArchTheme.darkTextPrimary
-                              : ArchTheme.lightTextPrimary),
-                      fontSize: 12,
-                      fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                    ),
-                    onSelected: (_) => viewModel.setSelectedCategory(cat),
+                    onTap: () => viewModel.setSelectedCategory(cat),
                   ),
                 );
               }),
@@ -279,31 +306,15 @@ class DocumentsTabView extends StatelessWidget {
                         await viewModel.deleteFolder(folder.id);
                       }
                     },
-                    child: ChoiceChip(
-                      avatar: Icon(
-                        isLockedNow
-                            ? Icons.lock_outline
-                            : (folder.isLocked
-                                ? Icons.lock_open
-                                : Icons.folder_outlined),
-                        size: 16,
-                        color: isSel
-                            ? Colors.white
-                            : Theme.of(context).colorScheme.primary,
-                      ),
-                      label: Text(folder.name),
+                    child: _FolderFilterPill(
+                      label: folder.name,
+                      icon: isLockedNow
+                          ? Icons.lock_outline
+                          : (folder.isLocked
+                              ? Icons.lock_open
+                              : Icons.folder_outlined),
                       selected: isSel,
-                      selectedColor: Theme.of(context).colorScheme.primary,
-                      labelStyle: TextStyle(
-                        color: isSel
-                            ? Colors.white
-                            : (Theme.of(context).brightness == Brightness.dark
-                                ? ArchTheme.darkTextPrimary
-                                : ArchTheme.lightTextPrimary),
-                        fontSize: 12,
-                        fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                      ),
-                      onSelected: (_) async {
+                      onTap: () async {
                         final ok = await _promptUnlockFolder(context, folder);
                         if (ok) viewModel.setSelectedCategory(key);
                       },
@@ -314,17 +325,33 @@ class DocumentsTabView extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         if (categoryDocs.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(40.0),
-            child: Center(
-              child: Text(
-                activeFolder != null
-                    ? 'Folder "${activeFolder.name}" masih kosong'
-                    : 'Tidak ada dokumen di kategori ${viewModel.selectedCategory}',
-                style: const TextStyle(color: ArchTheme.textSecondary),
-              ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  activeFolder != null
+                      ? 'Folder "${activeFolder.name}" kosong'
+                      : 'Belum ada dokumen',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  activeFolder != null
+                      ? 'Pindahkan dokumen ke folder ini dari daftar dokumen.'
+                      : 'Tidak ada dokumen di kategori ${viewModel.selectedCategory}.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: subColor, height: 1.4),
+                ),
+              ],
             ),
           )
         else
@@ -381,6 +408,56 @@ class DocumentsTabView extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _FolderFilterPill extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FolderFilterPill({
+    required this.label,
+    this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fg = selected ? Colors.white : theme.colorScheme.onSurface;
+    return Material(
+      color: selected ? theme.colorScheme.primary : theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon,
+                    size: 15,
+                    color: selected ? Colors.white : theme.colorScheme.primary),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

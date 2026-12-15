@@ -161,147 +161,249 @@ class _OcrScreenState extends State<OcrScreen> {
               ),
             ],
           ),
-          body: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  children: [
-                    if (_viewModel.imagePath != null)
-                      Container(
-                        width: 80,
-                        height: 100,
-                        margin: const EdgeInsets.only(right: 16),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: theme.dividerColor),
-                          image: DecorationImage(
-                            image: FileImage(File(_viewModel.imagePath!)),
-                            fit: BoxFit.cover,
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Row(
+                      children: [
+                        if (_viewModel.imagePath != null)
+                          Container(
+                            width: 64,
+                            height: 80,
+                            margin: const EdgeInsets.only(right: 12),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              image: DecorationImage(
+                                image: FileImage(File(_viewModel.imagePath!)),
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 48,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () =>
+                                        _pickImage(ImageSource.camera),
+                                    icon: const Icon(Icons.camera_alt_outlined,
+                                        size: 18),
+                                    label: const Text('Ambil Foto'),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Material(
+                                  color: theme.colorScheme.surface,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(14),
+                                    onTap: () =>
+                                        _pickImage(ImageSource.gallery),
+                                    child: Container(
+                                      height: 48,
+                                      alignment: Alignment.center,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.photo_library_outlined,
+                                              size: 18,
+                                              color:
+                                                  theme.colorScheme.onSurface),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            'Galeri',
+                                            style: TextStyle(
+                                              color:
+                                                  theme.colorScheme.onSurface,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                      child: Row(
                         children: [
-                          ElevatedButton.icon(
-                            onPressed: () => _pickImage(ImageSource.camera),
-                            icon: const Icon(Icons.camera_alt_outlined),
-                            label: const Text('Ambil Foto OCR'),
+                          Expanded(
+                            child: _ModeTabButton(
+                              icon: Icons.description_outlined,
+                              label: 'Teks Biasa',
+                              isSelected:
+                                  _viewModel.displayMode == OcrDisplayMode.text,
+                              onTap: () => _viewModel
+                                  .setDisplayMode(OcrDisplayMode.text),
+                            ),
                           ),
-                          const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            onPressed: () => _pickImage(ImageSource.gallery),
-                            icon: const Icon(Icons.photo_library_outlined),
-                            label: const Text('Pilih dari Galeri'),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: _ModeTabButton(
+                              icon: Icons.grid_on,
+                              label: 'Tabel ke Excel',
+                              isSelected: _viewModel.displayMode ==
+                                  OcrDisplayMode.table,
+                              onTap: () => _viewModel
+                                  .setDisplayMode(OcrDisplayMode.table),
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: SegmentedButton<OcrDisplayMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: OcrDisplayMode.text,
-                      icon: Icon(Icons.description_outlined),
-                      label: Text('Teks Biasa'),
-                    ),
-                    ButtonSegment(
-                      value: OcrDisplayMode.table,
-                      icon: Icon(Icons.grid_on),
-                      label: Text('Tabel ke Excel'),
-                    ),
-                  ],
-                  selected: {_viewModel.displayMode},
-                  onSelectionChanged: (val) =>
-                      _viewModel.setDisplayMode(val.first),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: theme.dividerColor),
                   ),
-                  child: _viewModel.isProcessing
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              CircularProgressIndicator(
-                                  color: theme.colorScheme.primary),
-                              const SizedBox(height: 12),
-                              Text(
-                                _viewModel.batchTotal > 1
-                                    ? 'Memproses Batch OCR: Halaman ${_viewModel.batchCurrent} / ${_viewModel.batchTotal}...'
-                                    : 'Memindai struktur teks & tabel...',
-                                style: const TextStyle(
-                                    color: ArchTheme.textSecondary),
-                              ),
-                            ],
-                          ),
-                        )
-                      : _viewModel.displayMode == OcrDisplayMode.text
-                          ? Column(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _textCtrl,
-                                    maxLines: null,
-                                    expands: true,
-                                    onChanged: _viewModel.updateText,
-                                    style: TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 13,
-                                      color: isDark
-                                          ? ArchTheme.darkTextPrimary
-                                          : ArchTheme.lightTextPrimary,
-                                    ),
-                                    decoration: const InputDecoration(
-                                      hintText:
-                                          'Teks hasil OCR akan muncul di sini...',
-                                      border: InputBorder.none,
-                                    ),
-                                  ),
-                                ),
-                                if (_textCtrl.text.trim().isNotEmpty) ...[
-                                  const Divider(height: 12),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      ElevatedButton.icon(
-                                        onPressed: _exportAsDocx,
-                                        icon: const Icon(
-                                            Icons.description_outlined,
-                                            size: 16),
-                                        label: const Text('Ekspor Word (.docx)',
-                                            style: TextStyle(fontSize: 12)),
-                                      ),
-                                    ],
+                  const SizedBox(height: 14),
+                  Expanded(
+                    child: Container(
+                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: _viewModel.isProcessing
+                          ? Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  CircularProgressIndicator(
+                                      color: theme.colorScheme.primary),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _viewModel.batchTotal > 1
+                                        ? 'Memproses Batch OCR: Halaman ${_viewModel.batchCurrent} / ${_viewModel.batchTotal}...'
+                                        : 'Memindai struktur teks & tabel...',
+                                    style: const TextStyle(
+                                        color: ArchTheme.textSecondary),
                                   ),
                                 ],
-                              ],
+                              ),
                             )
-                          : OcrTableView(
-                              viewModel: _viewModel,
-                              onCopyTsv: _copyAsTsv,
-                              onExportCsv: _exportAsCsv,
-                            ),
+                          : _viewModel.displayMode == OcrDisplayMode.text
+                              ? Column(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _textCtrl,
+                                        maxLines: null,
+                                        expands: true,
+                                        onChanged: _viewModel.updateText,
+                                        style: TextStyle(
+                                          fontFamily: 'monospace',
+                                          fontSize: 13,
+                                          color: isDark
+                                              ? ArchTheme.darkTextPrimary
+                                              : ArchTheme.lightTextPrimary,
+                                        ),
+                                        decoration: const InputDecoration(
+                                          hintText:
+                                              'Teks hasil OCR akan muncul di sini...',
+                                          border: InputBorder.none,
+                                        ),
+                                      ),
+                                    ),
+                                    if (_textCtrl.text.trim().isNotEmpty) ...[
+                                      const Divider(height: 12),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: [
+                                          ElevatedButton.icon(
+                                            onPressed: _exportAsDocx,
+                                            icon: const Icon(
+                                                Icons.description_outlined,
+                                                size: 16),
+                                            label: const Text(
+                                                'Ekspor Word (.docx)',
+                                                style: TextStyle(fontSize: 12)),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                )
+                              : OcrTableView(
+                                  viewModel: _viewModel,
+                                  onCopyTsv: _copyAsTsv,
+                                  onExportCsv: _exportAsCsv,
+                                ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ModeTabButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _ModeTabButton({
+    required this.icon,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fg = isSelected ? Colors.white : theme.colorScheme.onSurface;
+    return Material(
+      color: isSelected ? theme.colorScheme.primary : Colors.transparent,
+      borderRadius: BorderRadius.circular(11),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(11),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 17, color: fg),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

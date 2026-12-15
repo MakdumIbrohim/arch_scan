@@ -6,6 +6,8 @@ import '../../../models/document_model.dart';
 import '../../../screens/camera_scan_screen.dart';
 import '../../../screens/document_detail_screen.dart';
 import '../../../screens/id_card_scan_screen.dart';
+import '../../../screens/id_photo_screen.dart';
+import '../../../screens/ocr_screen.dart';
 import '../viewmodel/home_viewmodel.dart';
 
 class HomeTabView extends StatelessWidget {
@@ -237,37 +239,49 @@ class HomeTabView extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: tools.map((t) {
-            return Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: t.onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(t.icon, size: 22, color: onSurface),
-                      const SizedBox(height: 8),
-                      Text(
-                        t.label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: onSurface,
-                        ),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+        _ExpandableQuickTools(
+          tools: [
+            ...tools,
+            (
+              icon: Icons.portrait_outlined,
+              label: 'Pas Foto',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const IdPhotoScreen()),
+                );
+              },
+            ),
+            (
+              icon: Icons.text_snippet_outlined,
+              label: 'Ekstrak OCR',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const OcrScreen()),
+                );
+              },
+            ),
+            (
+              icon: Icons.menu_book_outlined,
+              label: 'Mode Buku',
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CameraScanScreen(initialMode: 'Buku'),
                   ),
-                ),
-              ),
-            );
-          }).toList(),
+                );
+                viewModel.refresh();
+              },
+            ),
+            (
+              icon: Icons.grid_view_outlined,
+              label: 'Semua Alat',
+              onTap: () => viewModel.setTabIndex(2),
+            ),
+          ],
+          onSurface: onSurface,
         ),
       ],
     );
@@ -514,6 +528,99 @@ class HomeTabView extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _ExpandableQuickTools extends StatefulWidget {
+  final List<({IconData icon, String label, VoidCallback onTap})> tools;
+  final Color onSurface;
+
+  const _ExpandableQuickTools({
+    required this.tools,
+    required this.onSurface,
+  });
+
+  @override
+  State<_ExpandableQuickTools> createState() => _ExpandableQuickToolsState();
+}
+
+class _ExpandableQuickToolsState extends State<_ExpandableQuickTools> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final visibleTools = _expanded ? widget.tools : widget.tools.take(4).toList();
+    final accent = Theme.of(context).colorScheme.primary;
+
+    return Column(
+      children: [
+        GridView.builder(
+          physics: const NeverScrollableScrollPhysics(),
+          shrinkWrap: true,
+          itemCount: visibleTools.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisExtent: 74,
+            crossAxisSpacing: 4,
+            mainAxisSpacing: 6,
+          ),
+          itemBuilder: (context, i) {
+            final t = visibleTools[i];
+            return InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: t.onTap,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(t.icon, size: 22, color: widget.onSurface),
+                  const SizedBox(height: 8),
+                  Text(
+                    t.label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: widget.onSurface,
+                    ),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 4),
+        InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _expanded ? 'Tampilkan ringkas' : 'Tampilkan semua',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  _expanded
+                      ? Icons.keyboard_arrow_up
+                      : Icons.keyboard_arrow_down,
+                  size: 16,
+                  color: accent,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

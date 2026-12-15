@@ -189,11 +189,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
 
+        final tabTitles = ['ArchScan', 'Dokumen', 'Alat', 'Pengaturan'];
         return Scaffold(
           appBar: AppBar(
-            title: const Text('ArchScan'),
+            title: Text(tabTitles[tabIndex]),
             actions: [
-              if (_viewModel.documents.isNotEmpty)
+              if (_viewModel.documents.isNotEmpty && tabIndex == 0)
                 IconButton(
                   icon: Icon(
                     _viewModel.isGridView

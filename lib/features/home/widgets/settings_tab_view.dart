@@ -10,8 +10,13 @@ class SettingsTabView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final themeService = ThemeService.instance;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = theme.brightness == Brightness.dark;
+    final subColor =
+        isDark ? ArchTheme.darkTextSecondary : ArchTheme.lightTextSecondary;
+    final accent = theme.colorScheme.primary;
+    final onSurface = theme.colorScheme.onSurface;
 
     final accentColors = [
       const Color(0xFF1D4ED8),
@@ -24,114 +29,115 @@ class SettingsTabView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        const Text(
-          'Pengaturan',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 16),
-
-        _buildSectionHeader(context, 'TAMPILAN & TEMA'),
-        Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      isDark
-                          ? Icons.dark_mode_outlined
-                          : Icons.light_mode_outlined,
-                      size: 20,
-                      color: themeService.accentColor,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Mode Gelap',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w600, fontSize: 14),
-                          ),
-                          Text(
-                            isDark
-                                ? 'Tampilan gelap aktif'
-                                : 'Tampilan terang aktif',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark
-                                  ? ArchTheme.darkTextSecondary
-                                  : ArchTheme.lightTextSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: isDark,
-                      activeThumbColor: themeService.accentColor,
-                      onChanged: (dark) {
-                        themeService.setThemeMode(
-                          dark ? ThemeMode.dark : ThemeMode.light,
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Warna Aksen',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: accentColors.map((color) {
-                    final isSelected = themeService.accentColor == color;
-                    return GestureDetector(
-                      onTap: () => themeService.setAccentColor(color),
-                      child: Container(
-                        margin: const EdgeInsets.only(right: 12),
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isSelected
-                                ? Colors.white
-                                : Colors.transparent,
-                            width: 2.5,
-                          ),
+        _buildSectionTitle('Tampilan'),
+        Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _LeadingIconBox(
+                    icon: isDark
+                        ? Icons.dark_mode_outlined
+                        : Icons.light_mode_outlined,
+                    color: accent,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Mode Gelap',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w600, fontSize: 14),
                         ),
-                        child: isSelected
-                            ? const Icon(Icons.check,
-                                size: 16, color: Colors.white)
-                            : null,
+                        const SizedBox(height: 2),
+                        Text(
+                          isDark
+                              ? 'Tampilan gelap aktif'
+                              : 'Tampilan terang aktif',
+                          style: TextStyle(fontSize: 12, color: subColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: isDark,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: accent,
+                    inactiveThumbColor: Colors.white,
+                    inactiveTrackColor:
+                        isDark ? ArchTheme.darkBorder : const Color(0xFFCBD5E1),
+                    trackOutlineColor:
+                        WidgetStateProperty.all(Colors.transparent),
+                    onChanged: (dark) {
+                      themeService.setThemeMode(
+                        dark ? ThemeMode.dark : ThemeMode.light,
+                      );
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Warna Aksen',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: accentColors.map((color) {
+                  final isSelected = themeService.accentColor == color;
+                  return GestureDetector(
+                    onTap: () => themeService.setAccentColor(color),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      margin: const EdgeInsets.only(right: 12),
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected
+                              ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                              : Colors.transparent,
+                          width: 2,
+                        ),
                       ),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
+                      child: isSelected
+                          ? const Icon(Icons.check,
+                              size: 16, color: Colors.white)
+                          : null,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
 
-        _buildSectionHeader(context, 'PEMINDAIAN & DOKUMEN'),
-        Card(
-          margin: EdgeInsets.zero,
+        _buildSectionTitle('Pemindaian & PDF'),
+        Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(20),
+          ),
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
-              ListTile(
-                title: const Text('Filter Pindaian Bawaan'),
-                subtitle: Text(themeService.defaultFilter.label),
-                trailing: const Icon(Icons.chevron_right, size: 20),
+              _SettingsRow(
+                icon: Icons.auto_awesome_outlined,
+                iconColor: onSurface,
+                title: 'Filter Pindaian Bawaan',
+                subtitle: themeService.defaultFilter.label,
+                subColor: subColor,
                 onTap: () => _pickOption<ScanFilter>(
                   context,
                   items: ScanFilter.values,
@@ -140,11 +146,13 @@ class SettingsTabView extends StatelessWidget {
                   onSelect: themeService.setDefaultFilter,
                 ),
               ),
-              const Divider(indent: 16, endIndent: 16),
-              ListTile(
-                title: const Text('Ukuran Kertas PDF'),
-                subtitle: Text(themeService.defaultPaperSize.label),
-                trailing: const Icon(Icons.chevron_right, size: 20),
+              const Divider(indent: 58, endIndent: 16),
+              _SettingsRow(
+                icon: Icons.description_outlined,
+                iconColor: onSurface,
+                title: 'Ukuran Kertas PDF',
+                subtitle: themeService.defaultPaperSize.label,
+                subColor: subColor,
                 onTap: () => _pickOption<PdfPaperSize>(
                   context,
                   items: PdfPaperSize.values,
@@ -153,11 +161,13 @@ class SettingsTabView extends StatelessWidget {
                   onSelect: themeService.setDefaultPaperSize,
                 ),
               ),
-              const Divider(indent: 16, endIndent: 16),
-              ListTile(
-                title: const Text('Kualitas Ekspor PDF'),
-                subtitle: Text(themeService.defaultQuality.label),
-                trailing: const Icon(Icons.chevron_right, size: 20),
+              const Divider(indent: 58, endIndent: 16),
+              _SettingsRow(
+                icon: Icons.high_quality_outlined,
+                iconColor: onSurface,
+                title: 'Kualitas Ekspor PDF',
+                subtitle: themeService.defaultQuality.label,
+                subColor: subColor,
                 onTap: () => _pickOption<PdfQuality>(
                   context,
                   items: PdfQuality.values,
@@ -169,47 +179,56 @@ class SettingsTabView extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
 
-        _buildSectionHeader(context, 'PENYIMPANAN & CACHE'),
-        Card(
-          margin: EdgeInsets.zero,
+        _buildSectionTitle('Penyimpanan & Aplikasi'),
+        Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(20),
+          ),
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
-              ListTile(
-                title: const Text('Dokumen Tersimpan'),
-                subtitle: Text('${viewModel.documents.length} dokumen'),
+              _SettingsRow(
+                icon: Icons.folder_outlined,
+                iconColor: onSurface,
+                title: 'Dokumen Tersimpan',
+                subtitle: '${viewModel.documents.length} dokumen',
+                subColor: subColor,
+                showChevron: false,
               ),
-              const Divider(indent: 16, endIndent: 16),
-              ListTile(
-                title: const Text('Bersihkan Cache Sementara'),
-                subtitle: const Text('Hapus berkas pratinjau yang tidak terpakai'),
+              const Divider(indent: 58, endIndent: 16),
+              _SettingsRow(
+                icon: Icons.cleaning_services_outlined,
+                iconColor: onSurface,
+                title: 'Bersihkan Cache Sementara',
+                subtitle: 'Hapus berkas pratinjau yang tidak terpakai',
+                subColor: subColor,
                 onTap: () async {
                   final count = await viewModel.clearTemporaryCache();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                          content: Text('Berhasil membersihkan $count berkas cache')),
+                        content:
+                            Text('Berhasil membersihkan $count berkas cache'),
+                      ),
                     );
                   }
                 },
               ),
+              const Divider(indent: 58, endIndent: 16),
+              _SettingsRow(
+                icon: Icons.info_outline,
+                iconColor: onSurface,
+                title: 'Versi Aplikasi',
+                subtitle: 'ArchScan 1.0.0',
+                subColor: subColor,
+                showChevron: false,
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
-
-        _buildSectionHeader(context, 'INFORMASI APLIKASI'),
-        const Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            title: Text('Versi Aplikasi'),
-            subtitle: Text('ArchScan 1.0.0'),
-          ),
-        ),
-        const SizedBox(height: 24),
       ],
     );
   }
@@ -244,17 +263,91 @@ class SettingsTabView extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildSectionTitle(String title) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      padding: const EdgeInsets.only(left: 4, bottom: 10),
       child: Text(
         title,
-        style: TextStyle(
-          color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF475569),
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.8,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.1,
+        ),
+      ),
+    );
+  }
+}
+
+class _LeadingIconBox extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+
+  const _LeadingIconBox({required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: isDark ? ArchTheme.darkSurfaceMuted : ArchTheme.lightSurfaceMuted,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icon, size: 19, color: color),
+    );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final Color subColor;
+  final bool showChevron;
+  final VoidCallback? onTap;
+
+  const _SettingsRow({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.subColor,
+    this.showChevron = true,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            _LeadingIconBox(icon: icon, color: iconColor),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 12, color: subColor),
+                  ),
+                ],
+              ),
+            ),
+            if (showChevron)
+              Icon(Icons.chevron_right, size: 18, color: subColor),
+          ],
         ),
       ),
     );

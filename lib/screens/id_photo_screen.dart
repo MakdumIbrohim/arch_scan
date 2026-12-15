@@ -181,158 +181,236 @@ class _IdPhotoScreenState extends State<IdPhotoScreen> {
       appBar: AppBar(
         title: const Text('Pembuat Pas Foto & Paspor'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Photo Preview
-          Container(
-            height: 240,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: theme.dividerColor),
-            ),
-            child: _photoPath == null
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.portrait_outlined,
-                          size: 56,
-                          color: ArchTheme.textSecondary.withValues(alpha: 0.5),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              // Photo Preview Card
+              Container(
+                height: 220,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: _photoPath == null
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.portrait_outlined,
+                              size: 52,
+                              color:
+                                  ArchTheme.textSecondary.withValues(alpha: 0.45),
+                            ),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'Pilih foto wajah untuk membuat lembar pas foto siap cetak',
+                              style: TextStyle(
+                                  color: ArchTheme.textSecondary, fontSize: 13),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Pilih foto wajah untuk membuat lembar pas foto siap cetak',
-                          style: TextStyle(color: ArchTheme.textSecondary, fontSize: 12),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  )
-                : Center(
-                    child: AspectRatio(
-                      aspectRatio:
-                          _selectedPreset.widthMm / _selectedPreset.heightMm,
-                      child: Container(
-                        margin: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: bgColor ?? Colors.transparent,
-                          border: Border.all(
-                            color: bgColor ?? theme.colorScheme.primary,
-                            width: bgColor != null ? 4 : 2,
+                      )
+                    : Center(
+                        child: AspectRatio(
+                          aspectRatio: _selectedPreset.widthMm /
+                              _selectedPreset.heightMm,
+                          child: Container(
+                            margin: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: bgColor ?? Colors.transparent,
+                              border: Border.all(
+                                color: bgColor ?? theme.colorScheme.primary,
+                                width: bgColor != null ? 4 : 2,
+                              ),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Image.file(
+                              File(_photoPath!),
+                              fit: BoxFit.cover,
+                            ),
                           ),
-                          borderRadius: BorderRadius.circular(4),
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Image.file(
-                          File(_photoPath!),
-                          fit: BoxFit.cover,
+                      ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _pickPhoto(ImageSource.camera),
+                        icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                        label: const Text('Kamera'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Material(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _pickPhoto(ImageSource.gallery),
+                        child: Container(
+                          height: 48,
+                          alignment: Alignment.center,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.photo_library_outlined,
+                                  size: 18, color: theme.colorScheme.onSurface),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Galeri',
+                                style: TextStyle(
+                                  color: theme.colorScheme.onSurface,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _pickPhoto(ImageSource.camera),
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Kamera'),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Ukuran Pas Foto',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _presets.map((p) {
+                        return _cleanChip(
+                          theme: theme,
+                          label: p.label,
+                          selected: _selectedPreset == p,
+                          onTap: () => setState(() => _selectedPreset = p),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Bingkai / Latar',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _bgOptions.keys.map((name) {
+                        return _cleanChip(
+                          theme: theme,
+                          label: name,
+                          selected: _selectedBg == name,
+                          onTap: () => setState(() => _selectedBg = name),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Jumlah Cetak di Kertas A4',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [4, 6, 8, 12].map((count) {
+                        return _cleanChip(
+                          theme: theme,
+                          label: '$count Foto',
+                          selected: _copyCount == count,
+                          onTap: () => setState(() => _copyCount = count),
+                        );
+                      }).toList(),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _pickPhoto(ImageSource.gallery),
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text('Galeri'),
+              const SizedBox(height: 20),
+
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: (_photoPath == null || _isGenerating)
+                      ? null
+                      : _generateAndShareSheet,
+                  icon: _isGenerating
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.picture_as_pdf),
+                  label: Text(
+                    _isGenerating
+                        ? 'Membuat Lembar A4...'
+                        : 'Buat & Bagikan PDF Pas Foto',
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+        ),
+      ),
+    );
+  }
 
-          const Text(
-            'Ukuran Pas Foto',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _presets.map((p) {
-              final sel = _selectedPreset == p;
-              return ChoiceChip(
-                label: Text(p.label),
-                selected: sel,
-                onSelected: (_) => setState(() => _selectedPreset = p),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 16),
+  Widget _cleanChip({
+    required ThemeData theme,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final isDark = theme.brightness == Brightness.dark;
+    final unselectedBg =
+        isDark ? ArchTheme.darkSurfaceMuted : ArchTheme.lightSurfaceMuted;
 
-          const Text(
-            'Bingkai / Latar',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _bgOptions.keys.map((name) {
-              final sel = _selectedBg == name;
-              return ChoiceChip(
-                label: Text(name),
-                selected: sel,
-                onSelected: (_) => setState(() => _selectedBg = name),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 16),
-
-          const Text(
-            'Jumlah Cetak di Kertas A4',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [4, 6, 8, 12].map((count) {
-              final sel = _copyCount == count;
-              return ChoiceChip(
-                label: Text('$count Foto'),
-                selected: sel,
-                onSelected: (_) => setState(() => _copyCount = count),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 24),
-
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: (_photoPath == null || _isGenerating)
-                  ? null
-                  : _generateAndShareSheet,
-              icon: _isGenerating
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.picture_as_pdf),
-              label: Text(
-                _isGenerating
-                    ? 'Membuat Lembar A4...'
-                    : 'Buat & Bagikan PDF Pas Foto',
-              ),
+    return Material(
+      color: selected ? theme.colorScheme.primary : unselectedBg,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? Colors.white : theme.colorScheme.onSurface,
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
-        ],
+        ),
       ),
     );
   }

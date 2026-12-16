@@ -11,14 +11,14 @@
 ---
 
 ### Abstract
-*Utilization of Reverse Engineering Assistant (REA) MCP in Reconstructing a Flutter and Rust FFI-Based Document Scanner Application.* Reconstructing mobile document scanner applications requires accurate analysis of reference packages alongside fast on-device image processing. Manual static inspection of Android Package (APK) artifacts is time-consuming, while pure cross-platform execution often faces latency during intensive image and PDF operations. This study evaluates Reverse Engineering Assistant (REA) based on the Model Context Protocol (MCP) for clean-room static architectural mapping of `CamScanner v5.41.0`, followed by reconstructing an offline scanner (`ArchScan`) using Flutter Layered MVVM and a native Rust core via `dart:ffi`. Results show REA MCP achieved 100% precision and 92.0%–100% recall on static APK resource mapping, 94.4% offline feature parity (17/18 features), up to 4.48x image-processing speedup in Rust over Dart AOT, and up to 25.3% PDF compression.
+*Utilization of Reverse Engineering Assistant (REA) MCP in Reconstructing a Flutter and Rust FFI-Based Document Scanner Application.* Reconstructing mobile document scanner applications requires accurate analysis of reference packages alongside fast on-device image processing. Manual static inspection of Android Package (APK) artifacts is time-consuming, while pure cross-platform execution often faces latency during intensive image and PDF operations. This study evaluates Reverse Engineering Assistant (REA) based on the Model Context Protocol (MCP) for clean-room static architectural mapping of `CamScanner v5.41.0`, followed by reconstructing an offline scanner (`ArchScan`) using Flutter Layered MVVM and a native Rust core via `dart:ffi`. Results show REA MCP achieved 100% precision and 92.0%–100% recall on static APK resource mapping, 94.4% offline feature parity (17/18 features), up to 5.00x image-processing speedup in Rust over Dart AOT, and up to 48.2% PDF compression on real document photos.
 
 **Keywords:** document scanner; flutter; mcp; reverse engineering; rust ffi;
 
 ---
 
 ### Abstrak
-Rekonstruksi aplikasi pemindai dokumen mobile yang kompleks membutuhkan pemetaan arsitektur aplikasi referensi secara akurat sekaligus pemrosesan citra lokal berkecepatan tinggi. Inspeksi statis berkas *Android Package* (APK) secara manual memerlukan waktu lama, sementara komputasi citra dan PDF berat pada lapisan lintas platform murni kerap menghadapi kendala latensi. Penelitian ini mengkaji pemanfaatan *Reverse Engineering Assistant* (REA) berbasis *Model Context Protocol* (MCP) untuk melakukan pemetaan statis secara *clean-room* terhadap APK pembanding (`CamScanner v5.41.0`), kemudian merekonstruksi aplikasi pemindai dokumen luring (*ArchScan*) menggunakan arsitektur Flutter *Layered MVVM* dan *core engine* Rust melalui `dart:ffi`. Evaluasi mencakup akurasi pemetaan artefak statis REA MCP terhadap verifikasi manual, tingkat *feature parity*, serta benchmark latensi Rust FFI dan rasio kompresi PDF multi-preset. Hasil pengujian menunjukkan REA MCP mencapai *precision* 100% dan *recall* 92,0%–100% pada pemetaan artefak statis APK, *feature parity* luring 94,4% (17/18 fitur), percepatan komputasi Rust hingga 4,48× dibanding Dart AOT, serta kompresi ukuran PDF hingga 25,3%.
+Rekonstruksi aplikasi pemindai dokumen mobile yang kompleks membutuhkan pemetaan arsitektur aplikasi referensi secara akurat sekaligus pemrosesan citra lokal berkecepatan tinggi. Inspeksi statis berkas *Android Package* (APK) secara manual memerlukan waktu lama, sementara komputasi citra dan PDF berat pada lapisan lintas platform murni kerap menghadapi kendala latensi. Penelitian ini mengkaji pemanfaatan *Reverse Engineering Assistant* (REA) berbasis *Model Context Protocol* (MCP) untuk melakukan pemetaan statis secara *clean-room* terhadap APK pembanding (`CamScanner v5.41.0`), kemudian merekonstruksi aplikasi pemindai dokumen luring (*ArchScan*) menggunakan arsitektur Flutter *Layered MVVM* dan *core engine* Rust melalui `dart:ffi`. Evaluasi mencakup akurasi pemetaan statis REA MCP terhadap verifikasi manual, *feature parity*, serta benchmark latensi Rust FFI dan kompresi PDF multi-preset. Hasil pengujian menunjukkan REA MCP mencapai *precision* 100% dan *recall* 92,0%–100% pada pemetaan artefak statis APK, *feature parity* luring 94,4% (17/18 fitur), percepatan Rust hingga 5,00× dibanding Dart AOT, serta kompresi PDF hingga 48,2% pada foto dokumen nyata.
 
 **Kata Kunci:** document scanner; flutter; mcp; reverse engineering; rust ffi;
 
@@ -75,27 +75,8 @@ Białkowski dan Smołka [12] membandingkan efisiensi waktu eksekusi antara Flutt
 
 Penelitian ini menerapkan pendekatan rekayasa perangkat lunak eksperimental (*Design and Experimental Evaluation*) yang dibagi ke dalam tiga tahap utama, sebagaimana diilustrasikan pada Gambar 1.
 
-```text
-[APK Referensi: camscanner-5-41-0-20210414.apk]
-                      │
-                      ▼  (Tahap 1: Inspeksi Statis Clean-Room via REA MCP)
-[Inventaris Artefak, Signature, Resource Layout, & Gap Analysis]
-                      │
-                      ▼  (Tahap 2: Perancangan & Rekonstruksi ArchScan)
-┌───────────────────────────────────────────────────────────┐
-│ Frontend (Flutter - Layered MVVM)                         │
-│ Views (UI) -> ViewModels (ChangeNotifier) -> Repository   │
-└────────────────────────────┬──────────────────────────────┘
-                             │  dart:ffi (C-ABI Zero-Serialization)
-┌────────────────────────────▼──────────────────────────────┐
-│ Core Engine (Rust - libarch_scan_core.so)                 │
-│ detection.rs | perspective.rs | enhancement.rs |          │
-│ pdf.rs       | crypto.rs                                  │
-└───────────────────────────────────────────────────────────┘
-                      │
-                      ▼  (Tahap 3: Pengujian & Evaluasi Empiris)
-[Akurasi REA MCP (TP/FP/FN) | Feature Parity | Benchmark Rust vs Dart & PDF]
-```
+![Alur Metodologi Penelitian dan Arsitektur Rekonstruksi ArchScan](gambar/fig1_arsitektur_metodologi.png)
+
 **Gambar 1.** Alur Metodologi Penelitian dan Arsitektur Rekonstruksi `ArchScan`
 
 ### 3.1 Tahap 1: Inspeksi Statis Menggunakan REA MCP
@@ -160,34 +141,46 @@ Arsitektur `ArchScan` berhasil diimplementasikan dengan pemisahan lapisan Flutte
 | Tingkat *Feature Parity* (Termasuk *Cloud Sync*) | `17/19` fitur (`89,5%`; *Cloud Sync* dikecualikan sesuai batasan) |
 
 ### 4.4 Benchmark Performa Rust FFI dan Kompresi PDF
-Pengujian performa dilakukan menggunakan citra uji dokumen sintetis A4 300 DPI (`2480 × 3508` piksel, `26.099.520` byte RGB mentah, `631,3` KB JPEG kualitas 92) yang dibangkitkan oleh `artikel_penelitian/eksperimen/generate_test_doc.py`. Pengukuran perbandingan *apples-to-apples* antara implementasi **Dart AOT** (`dart compile exe` pada `arch_scan/tool/benchmark_research.dart`) dan **Rust (`--release`)** (`arch_scan/rust/examples/bench_core.rs`) dijalankan pada algoritma piksel yang identik sebanyak 10 iterasi setelah 1 kali *warm-up* (Tabel 4).
+Pengujian performa dilakukan menggunakan foto dokumen kertas cetak nyata dari kamera ponsel (`artikel_penelitian/eksperimen/image.png`, beresolusi `899 × 1600` piksel, `4.315.200` byte RGB mentah, `256,4` KB JPEG kualitas 92) yang memiliki kemiringan, rotasi 90°, latar belakang meja/keyboard, serta bayangan lipatan buku. Pengukuran perbandingan *apples-to-apples* antara implementasi **Dart AOT** (`dart compile exe` pada `arch_scan/tool/benchmark_research.dart`) dan **Rust (`--release`)** (`arch_scan/rust/examples/bench_core.rs`) dijalankan pada algoritma piksel yang identik sebanyak 10 iterasi setelah 1 kali *warm-up* (Tabel 4 dan Gambar 2).
 
-**Tabel 4. Perbandingan Waktu Eksekusi Pemrosesan Citra (`2480 × 3508` px): Rust vs Dart AOT**
+**Tabel 4. Perbandingan Waktu Eksekusi Pemrosesan Citra Foto Dokumen Nyata (`899 × 1600` px): Rust vs Dart AOT**
 
 | Operasi Citra (Algoritma Identik, 10 Iterasi) | Dart AOT (`ms`) | Rust `--release` (`ms`) | Percepatan (*Speedup*) |
 | :--- | :---: | :---: | :---: |
-| Filter *Grayscale* & Binarisasi Otsu (B&W) | `47,61` | `34,56` | `1,38×` |
-| Filter *Magic Color* (*Contrast & Brightness*) | `256,58` | `57,24` | `4,48×` |
-| Koreksi Perspektif (*Homography Bilinear Warp*) | `337,26` | `311,33` | `1,08×` |
+| Filter *Grayscale* & Binarisasi Otsu (B&W) | `9,99` | `5,56` | `1,80×` |
+| Filter *Magic Color* (*Contrast & Brightness*) | `48,16` | `9,64` | `5,00×` |
+| Koreksi Perspektif (*Homography Bilinear Warp*) | `51,81` | `50,46` | `1,03×` |
 
-Pada Tabel 4, Rust secara konsisten lebih cepat dibanding Dart AOT pada seluruh operasi piksel beresolusi tinggi, dengan percepatan paling mencolok sebesar **`4,48×`** pada operasi *Magic Color* (`57,24 ms` vs `256,58 ms`) berkat optimasi *bounds-check* dan vektorisasi LLVM pada kompilasi `--release`. Pada *Homography Warp*, selisih percepatan lebih kecil (`1,08×`) karena akses memori acak (*random memory access*) pada interpolasi bilinear lebih dibatasi oleh latensi *cache* memori. Selain itu, pengujian jalur produksi penuh `ArchScanBridge.processPage` melalui `dart:ffi` (mencakup *decode* JPEG dari disk, *perspective warp*, filter adaptif produksi `arch_scan_core`, dan *encode* JPEG kembali ke disk) mencatat rata-rata `738,53 ms` (Warp Original), `1.066,32 ms` (Adaptive B&W), dan `1.320,86 ms` (Magic Color) untuk satu halaman A4 300 DPI. Temuan ini sejalan dengan studi terdahulu [12], [13] yang menunjukkan bahwa memindahkan komputasi intensif dari Dart ke kode *native* via `dart:ffi` menekan latensi sekaligus menjaga *UI thread* Flutter tetap responsif.
+![Perbandingan Waktu Eksekusi Pemrosesan Citra: Dart AOT vs Rust (--release)](gambar/fig2_benchmark_rust_vs_dart.png)
 
-Selanjutnya, pengujian kompresi dan waktu ekspor PDF dijalankan melalui `ArchScanBridge.generateConfiguredPdf` pada 4 preset kualitas untuk dokumen 1 halaman dan 5 halaman A4 300 DPI (rata-rata 5 iterasi setelah 1 *warm-up*, Tabel 5).
+**Gambar 2.** Perbandingan Waktu Eksekusi Pemrosesan Citra Foto Dokumen Nyata (`899 × 1600` px): Dart AOT vs Rust (`--release`)
 
-**Tabel 5. Hasil Pengujian Kompresi dan Waktu Ekspor PDF Multi-Preset (A4 300 DPI)**
+![Perbandingan Visual Tahapan Pipeline Pemrosesan Citra Engine Rust](gambar/fig4_visual_pipeline_rust.png)
+
+**Gambar 3.** Perbandingan Visual Tahapan *Pipeline* Pemrosesan Citra *Engine* Rust pada Foto Dokumen Nyata: (a) Foto Asli, (b) *Perspective Warp* + Rotasi 270°, (c) *Magic Color*, dan (d) *Adaptive B&W*
+
+Pada Tabel 4 dan Gambar 2, Rust secara konsisten lebih cepat dibanding Dart AOT pada seluruh operasi piksel, dengan percepatan paling mencolok sebesar **`5,00×`** pada operasi *Magic Color* (`9,64 ms` vs `48,16 ms`) dan **`1,80×`** pada *Grayscale/B&W* (`5,56 ms` vs `9,99 ms`) berkat optimasi *bounds-check* dan vektorisasi LLVM pada kompilasi `--release`. Pada *Homography Warp*, selisih percepatan lebih kecil (`1,03×`) karena akses memori acak (*random memory access*) pada interpolasi bilinear lebih dibatasi oleh latensi *cache* memori. Selain itu, pengujian jalur produksi penuh `ArchScanBridge.processPage` melalui `dart:ffi` (mencakup *decode* JPEG, *perspective warp*, rotasi 270°, filter adaptif `arch_scan_core`, dan *encode* JPEG) mencatat rata-rata **`80,38 ms`** (Warp Original), **`82,99 ms`** (Adaptive B&W), dan **`129,07 ms`** (Magic Color)—seluruhnya di bawah 0,13 detik. Secara visual (Gambar 3), *pipeline* Rust berhasil meluruskan halaman buku, memotong latar belakang meja/keyboard, menjernihkan bayangan kertas kekuningan pada mode *Magic Color*, dan menghasilkan binarisasi hitam-putih bersih siap OCR pada mode *Adaptive B&W*. Temuan ini sejalan dengan studi terdahulu [12], [13] yang menunjukkan bahwa memindahkan komputasi intensif dari Dart ke kode *native* via `dart:ffi` menekan latensi sekaligus menjaga *UI thread* Flutter tetap responsif.
+
+Selanjutnya, pengujian kompresi dan waktu ekspor PDF dijalankan melalui `ArchScanBridge.generateConfiguredPdf` pada 4 preset kualitas menggunakan halaman hasil pindai nyata (`out_rust_magic.jpg`) untuk skenario dokumen 1 halaman dan 5 halaman (rata-rata 5 iterasi setelah 1 *warm-up*, Tabel 5 dan Gambar 4).
+
+**Tabel 5. Hasil Pengujian Kompresi dan Waktu Ekspor PDF Multi-Preset (Foto Dokumen Nyata)**
 
 | Skenario Dokumen | Preset Kualitas PDF | Ukuran Keluaran (KB) | Rasio Kompresi (%) | Waktu Ekspor (`ms`) |
 | :--- | :--- | :---: | :---: | :---: |
-| **1 Halaman** | `Original` | `703,7` | `0,0%` *(Baseline)* | `366,14` |
-| **1 Halaman** | `High` (~300 DPI) | `703,7` | `0,0%` | `305,47` |
-| **1 Halaman** | `Medium` (~150 DPI) | `575,8` | `18,2%` | `283,31` |
-| **1 Halaman** | `Low` (~96 DPI) | `525,5` | `25,3%` | `265,33` |
-| **5 Halaman** | `Original` | `3.516,9` | `0,0%` *(Baseline)* | `1.426,32` |
-| **5 Halaman** | `High` (~300 DPI) | `3.516,9` | `0,0%` | `1.606,97` |
-| **5 Halaman** | `Medium` (~150 DPI) | `2.877,6` | `18,2%` | `1.621,23` |
-| **5 Halaman** | `Low` (~96 DPI) | `2.625,9` | `25,3%` | `1.355,20` |
+| **1 Halaman** | `Original` | `201,2` | `0,0%` *(Baseline)* | `34,36` |
+| **1 Halaman** | `High` (~300 DPI) | `201,2` | `0,0%` | `25,26` |
+| **1 Halaman** | `Medium` (~150 DPI) | `139,2` | `30,8%` | `26,18` |
+| **1 Halaman** | `Low` (~96 DPI) | `104,3` | `48,1%` | `28,30` |
+| **5 Halaman** | `Original` | `1.004,8` | `0,0%` *(Baseline)* | `141,75` |
+| **5 Halaman** | `High` (~300 DPI) | `1.004,8` | `0,0%` | `131,43` |
+| **5 Halaman** | `Medium` (~150 DPI) | `694,8` | `30,8%` | `134,02` |
+| **5 Halaman** | `Low` (~96 DPI) | `520,3` | `48,2%` | `149,54` |
 
-Data pada Tabel 5 memperlihatkan dua temuan penting. Pertama, preset `High` (~300 DPI) menghasilkan ukuran berkas identik dengan `Original` (`703,7 KB` untuk 1 halaman; `3.516,9 KB` untuk 5 halaman) karena resolusi citra masukan sudah berada tepat pada batas A4 300 DPI (`2480 × 3508` px) sehingga tidak mengalami *downscaling*. Kedua, preset `Medium` dan `Low` secara konsisten menurunkan ukuran berkas sebesar **`18,2%`** dan **`25,3%`** pada kedua skenario dengan waktu ekspor di bawah 1,65 detik untuk dokumen 5 halaman, memberikan opsi *trade-off* yang terukur antara ukuran penyimpanan dan ketajaman visual dokumen.
+![Evaluasi Ukuran Berkas dan Waktu Ekspor PDF Multi-Preset](gambar/fig3_kompresi_pdf.png)
+
+**Gambar 4.** Evaluasi Ukuran Berkas dan Waktu Ekspor PDF Multi-Preset untuk Dokumen 1 Halaman dan 5 Halaman Foto Dokumen Nyata
+
+Data pada Tabel 5 dan Gambar 4 memperlihatkan dua temuan penting. Pertama, preset `High` (~300 DPI) menghasilkan ukuran berkas identik dengan `Original` (`201,2 KB` untuk 1 halaman; `1.004,8 KB` untuk 5 halaman) karena dimensi halaman pindai nyata sudah berada di bawah batas *downscaling* 300 DPI. Kedua, preset `Medium` dan `Low` secara konsisten memangkas ukuran berkas sebesar **`30,8%`** dan **`48,1%–48,2%`** (hampir separuh ukuran asli) dengan waktu ekspor di bawah `150 ms` untuk dokumen 5 halaman, memberikan opsi *trade-off* yang terukur antara ukuran penyimpanan dan ketajaman visual dokumen.
 
 ---
 
@@ -196,7 +189,7 @@ Data pada Tabel 5 memperlihatkan dua temuan penting. Pertama, preset `High` (~30
 ### 5.1 Kesimpulan
 1. Pemanfaatan **REA MCP** terbukti efektif dan akurat untuk pemetaan awal artefak statis APK secara *clean-room*, mencapai *precision* `100,0%` pada seluruh kategori (metadata/`signature`, `res/layout/`, dan `res/raw/`/`assets/`), kesesuaian inventaris entri `99,98%` (`5.524` vs `5.523`), serta *recall* `92,0%` pada pemetaan fitur berbasis layout (dengan 2 fitur sekunder terlewat dan keterbatasan modul JADX yang tidak aktif).
 2. Rekonstruksi aplikasi pemindai dokumen luring **`ArchScan`** dengan arsitektur Flutter *Layered MVVM* dan *core engine* Rust melalui `dart:ffi` berhasil mencapai *feature parity* **`94,4%`** (`17/18` fitur inti luring) serta lulus seluruh pengujian otomatis (`9/9` `cargo test`, `0` error `flutter analyze`, dan `5/5` `flutter test`).
-3. Hasil benchmark empiris pada citra A4 300 DPI (`2480 × 3508` px) membuktikan bahwa komputasi citra pada **Rust (`--release`)** lebih cepat **`1,08×` hingga `4,48×`** dibandingkan **Dart AOT** pada algoritma piksel identik, sementara modul ekspor PDF multi-preset mampu menekan ukuran berkas hingga **`18,2%`** (`Medium`) dan **`25,3%`** (`Low`) dengan waktu ekspor `1,36–1,62` detik untuk dokumen 5 halaman.
+3. Hasil benchmark empiris pada foto dokumen nyata (`899 × 1600` px) membuktikan bahwa komputasi citra pada **Rust (`--release`)** lebih cepat **`1,03×` hingga `5,00×`** dibandingkan **Dart AOT** pada algoritma piksel identik (dengan latensi *end-to-end* Rust FFI `80,38–129,07 ms`), sementara modul ekspor PDF multi-preset mampu menekan ukuran berkas hingga **`30,8%`** (`Medium`) dan **`48,2%`** (`Low`) dalam waktu `131–150 ms` untuk dokumen 5 halaman.
 
 ### 5.2 Saran
 1. Mengintegrasikan modul dekompilasi JADX (`REA_JADX_MCP_JAR`) dan memperluas objek uji pada lebih dari satu APK pemindai dokumen untuk mengukur generalisasi akurasi REA MCP pada analisis alur logika kode.

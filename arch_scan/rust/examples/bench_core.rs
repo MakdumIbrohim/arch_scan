@@ -5,8 +5,8 @@ use std::fs;
 use std::hint::black_box;
 use std::time::Instant;
 
-const W: usize = 2480;
-const H: usize = 3508;
+const W: usize = 899;
+const H: usize = 1600;
 
 fn rust_grayscale_bw(rgb: &[u8]) -> Vec<u8> {
     let mut out = vec![0u8; rgb.len()];
@@ -119,10 +119,10 @@ fn bench_ms<F: FnMut()>(mut f: F, warmup: usize, runs: usize) -> f64 {
 }
 
 fn main() {
-    let rgb_path = "../../artikel_penelitian/eksperimen/output/test_doc_a4_300dpi.rgb";
-    let bytes = fs::read(rgb_path).expect("failed to read test_doc_a4_300dpi.rgb");
+    let rgb_path = "../../artikel_penelitian/eksperimen/output/real_doc.rgb";
+    let bytes = fs::read(rgb_path).expect("failed to read real_doc.rgb");
 
-    println!("=== APPLES-TO-APPLES RUST (--release, 10 runs, 2480x3508 RGB) ===");
+    println!("=== APPLES-TO-APPLES RUST (--release, 10 runs, 899x1600 Real Photo RGB) ===");
     let r_bw = bench_ms(|| { black_box(rust_grayscale_bw(&bytes)); }, 1, 10);
     let r_magic = bench_ms(|| { black_box(rust_magic_color(&bytes)); }, 1, 10);
     let r_warp = bench_ms(|| { black_box(rust_perspective_warp(&bytes)); }, 1, 10);
@@ -133,10 +133,10 @@ fn main() {
     let rgb = RgbImage::from_raw(W as u32, H as u32, bytes).expect("invalid rgb dimensions");
     let dyn_img = DynamicImage::ImageRgb8(rgb);
     let corners: [Point; 4] = [
-        Point::new(140.0, 180.0),
-        Point::new(2340.0, 140.0),
-        Point::new(2380.0, 3360.0),
-        Point::new(110.0, 3390.0),
+        Point::new(0.0, 0.085 * H as f32),
+        Point::new(W as f32, 0.145 * H as f32),
+        Point::new(W as f32, 0.525 * H as f32),
+        Point::new(0.0, 0.515 * H as f32),
     ];
     let prod_bw = bench_ms(|| { black_box(apply_filter(&dyn_img, FilterType::BlackAndWhite)); }, 1, 5);
     let prod_magic = bench_ms(|| { black_box(apply_filter(&dyn_img, FilterType::MagicColor)); }, 1, 5);

@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:arch_scan/core/bridge/arch_scan_bridge.dart';
 
-const int width = 2480;
-const int height = 3508;
+const int width = 899;
+const int height = 1600;
 
 /// Pure Dart AOT Grayscale + Otsu-style global threshold (B&W) on RGB buffer
 Uint8List dartGrayscaleBw(Uint8List rgb) {
@@ -119,8 +119,8 @@ double benchmarkMs(void Function() fn, {int warmup = 1, int runs = 10}) {
 void main() {
   final root = Directory.current.path;
   final outDir = '$root/../artikel_penelitian/eksperimen/output';
-  final jpgPath = '$outDir/test_doc_a4_300dpi.jpg';
-  final rgbPath = '$outDir/test_doc_a4_300dpi.rgb';
+  final jpgPath = '$outDir/real_doc.jpg';
+  final rgbPath = '$outDir/real_doc.rgb';
 
   final bridge = ArchScanBridge.instance;
   if (!bridge.isReady) {
@@ -148,35 +148,29 @@ void main() {
   print('Dart AOT Perspective Warp    : ${dartWarpMs.toStringAsFixed(2)} ms (sink=$sink)');
 
   print('\n=== 2. RUST FFI END-TO-END (DECODE + PROCESS + ENCODE, 10 runs) ===');
-  const fullCorners = [
-    Point2D(0.0, 0.0),
-    Point2D(1.0, 0.0),
-    Point2D(1.0, 1.0),
-    Point2D(0.0, 1.0),
-  ];
   const warpCorners = [
-    Point2D(140 / width, 180 / height),
-    Point2D(2340 / width, 140 / height),
-    Point2D(2380 / width, 3360 / height),
-    Point2D(110 / width, 3390 / height),
+    Point2D(0.0, 0.085),
+    Point2D(1.0, 0.145),
+    Point2D(1.0, 0.525),
+    Point2D(0.0, 0.515),
   ];
 
   final rustBwMs = benchmarkMs(() {
     bridge.processPage(
       inputPath: jpgPath,
       outputPath: '$outDir/out_rust_bw.jpg',
-      corners: fullCorners,
+      corners: warpCorners,
       filter: ScanFilter.blackAndWhite,
-      rotationDegrees: 0,
+      rotationDegrees: 270,
     );
   });
   final rustMagicMs = benchmarkMs(() {
     bridge.processPage(
       inputPath: jpgPath,
       outputPath: '$outDir/out_rust_magic.jpg',
-      corners: fullCorners,
+      corners: warpCorners,
       filter: ScanFilter.magicColor,
-      rotationDegrees: 0,
+      rotationDegrees: 270,
     );
   });
   final rustWarpMs = benchmarkMs(() {
@@ -185,7 +179,7 @@ void main() {
       outputPath: '$outDir/out_rust_warp.jpg',
       corners: warpCorners,
       filter: ScanFilter.original,
-      rotationDegrees: 0,
+      rotationDegrees: 270,
     );
   });
   print('Rust FFI End-to-End B&W      : ${rustBwMs.toStringAsFixed(2)} ms');
@@ -201,10 +195,10 @@ void main() {
   ];
 
   for (final pageCount in [1, 5]) {
-    print('\n--- Document: $pageCount page(s) A4 300 DPI ---');
+    print('\n--- Document: $pageCount page(s) Real Photo (899x1600) ---');
     final pages = List.generate(
       pageCount,
-      (_) => PageSpecData(imagePath: jpgPath),
+      (_) => PageSpecData(imagePath: '$outDir/out_rust_magic.jpg'),
     );
     int? baselineBytes;
     for (final q in presets) {

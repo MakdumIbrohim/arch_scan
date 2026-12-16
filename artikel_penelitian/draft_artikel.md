@@ -13,14 +13,14 @@
 ### Abstract
 *Utilization of Reverse Engineering Assistant (REA) MCP in Reconstructing a Flutter and Rust FFI-Based Document Scanner Application.* Reconstructing complex mobile document scanner applications requires accurate architectural analysis of reference packages alongside high-performance on-device image processing. Conventional manual static inspection of Android Package (APK) artifacts is time-consuming, while pure cross-platform execution often faces latency bottlenecks during intensive image and PDF operations. This study investigates the utilization of Reverse Engineering Assistant (REA) based on the Model Context Protocol (MCP) to perform clean-room static architectural mapping of a reference scanner APK (`CamScanner v5.41.0`), followed by reconstructing an offline document scanner (`ArchScan`) using Flutter Layered MVVM and a native Rust core bridged via `dart:ffi`. Evaluation covers REA MCP static mapping accuracy against manual verification, functional feature parity, and empirical benchmarks comparing Rust FFI execution latency and multi-preset PDF compression ratios. `[Ringkasan angka hasil utama akan ditambahkan setelah pengambilan data eksperimen selesai.]`
 
-**Keywords:** *document scanner*, Flutter, *Model Context Protocol*, *reverse engineering*, Rust FFI
+**Keywords:** document scanner; flutter; mcp; reverse engineering; rust ffi;
 
 ---
 
 ### Abstrak
 Rekonstruksi aplikasi pemindai dokumen mobile yang kompleks membutuhkan pemetaan arsitektur aplikasi referensi secara akurat sekaligus pemrosesan citra lokal berkecepatan tinggi. Inspeksi statis berkas *Android Package* (APK) secara manual memerlukan waktu lama, sementara komputasi citra dan PDF berat pada lapisan lintas platform murni kerap menghadapi kendala latensi. Penelitian ini mengkaji pemanfaatan *Reverse Engineering Assistant* (REA) berbasis *Model Context Protocol* (MCP) untuk melakukan pemetaan statis secara *clean-room* terhadap APK pembanding (`CamScanner v5.41.0`), kemudian merekonstruksi aplikasi pemindai dokumen luring (*ArchScan*) menggunakan arsitektur Flutter *Layered MVVM* dan *core engine* Rust melalui `dart:ffi`. Evaluasi mencakup akurasi pemetaan artefak statis REA MCP terhadap verifikasi manual, tingkat *feature parity*, serta benchmark latensi Rust FFI dan rasio kompresi PDF multi-preset. `[Ringkasan angka hasil utama akan ditambahkan setelah pengambilan data eksperimen selesai.]`
 
-**Kata Kunci:** *document scanner*, Flutter, *Model Context Protocol*, *reverse engineering*, Rust FFI
+**Kata Kunci:** document scanner; flutter; mcp; reverse engineering; rust ffi;
 
 ---
 

@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:arch_scan/core/bridge/arch_scan_bridge.dart';
 
@@ -127,12 +126,12 @@ void main() {
     stderr.writeln('ERROR: ArchScanBridge failed to load libarch_scan_core.so');
     exit(1);
   }
-  print('ArchScanBridge ready! version=${bridge.getVersion()}');
+  stdout.writeln('ArchScanBridge ready! version=${bridge.getVersion()}');
 
   final rgb = File(rgbPath).readAsBytesSync();
-  print('Loaded RGB buffer: ${rgb.length} bytes (${width}x$height)');
+  stdout.writeln('Loaded RGB buffer: ${rgb.length} bytes (${width}x$height)');
 
-  print('\n=== 1. DART AOT IN-MEMORY PIXEL BENCHMARK (10 runs) ===');
+  stdout.writeln('\n=== 1. DART AOT IN-MEMORY PIXEL BENCHMARK (10 runs) ===');
   int sink = 0;
   final dartBwMs = benchmarkMs(() {
     sink ^= dartGrayscaleBw(rgb)[0];
@@ -143,11 +142,11 @@ void main() {
   final dartWarpMs = benchmarkMs(() {
     sink ^= dartPerspectiveWarp(rgb)[0];
   });
-  print('Dart AOT Grayscale/B&W       : ${dartBwMs.toStringAsFixed(2)} ms');
-  print('Dart AOT Magic Color         : ${dartMagicMs.toStringAsFixed(2)} ms');
-  print('Dart AOT Perspective Warp    : ${dartWarpMs.toStringAsFixed(2)} ms (sink=$sink)');
+  stdout.writeln('Dart AOT Grayscale/B&W       : ${dartBwMs.toStringAsFixed(2)} ms');
+  stdout.writeln('Dart AOT Magic Color         : ${dartMagicMs.toStringAsFixed(2)} ms');
+  stdout.writeln('Dart AOT Perspective Warp    : ${dartWarpMs.toStringAsFixed(2)} ms (sink=$sink)');
 
-  print('\n=== 2. RUST FFI END-TO-END (DECODE + PROCESS + ENCODE, 10 runs) ===');
+  stdout.writeln('\n=== 2. RUST FFI END-TO-END (DECODE + PROCESS + ENCODE, 10 runs) ===');
   const warpCorners = [
     Point2D(0.0, 0.085),
     Point2D(1.0, 0.145),
@@ -182,11 +181,11 @@ void main() {
       rotationDegrees: 270,
     );
   });
-  print('Rust FFI End-to-End B&W      : ${rustBwMs.toStringAsFixed(2)} ms');
-  print('Rust FFI End-to-End Magic    : ${rustMagicMs.toStringAsFixed(2)} ms');
-  print('Rust FFI End-to-End Warp     : ${rustWarpMs.toStringAsFixed(2)} ms');
+  stdout.writeln('Rust FFI End-to-End B&W      : ${rustBwMs.toStringAsFixed(2)} ms');
+  stdout.writeln('Rust FFI End-to-End Magic    : ${rustMagicMs.toStringAsFixed(2)} ms');
+  stdout.writeln('Rust FFI End-to-End Warp     : ${rustWarpMs.toStringAsFixed(2)} ms');
 
-  print('\n=== 3. PDF COMPRESSION & EXPORT BENCHMARK (5 runs) ===');
+  stdout.writeln('\n=== 3. PDF COMPRESSION & EXPORT BENCHMARK (5 runs) ===');
   final presets = [
     PdfQuality.original,
     PdfQuality.high,
@@ -195,7 +194,7 @@ void main() {
   ];
 
   for (final pageCount in [1, 5]) {
-    print('\n--- Document: $pageCount page(s) Real Photo (899x1600) ---');
+    stdout.writeln('\n--- Document: $pageCount page(s) Real Photo (899x1600) ---');
     final pages = List.generate(
       pageCount,
       (_) => PageSpecData(imagePath: '$outDir/out_rust_magic.jpg'),
@@ -218,7 +217,7 @@ void main() {
       final bytes = File(pdfPath).lengthSync();
       baselineBytes ??= bytes;
       final ratio = ((baselineBytes - bytes) / baselineBytes) * 100.0;
-      print(
+      stdout.writeln(
         'Preset ${q.code.padRight(8)} | ${(bytes / 1024.0).toStringAsFixed(1).padLeft(8)} KB | compression: ${ratio.toStringAsFixed(1).padLeft(5)}% | time: ${ms.toStringAsFixed(2)} ms',
       );
     }

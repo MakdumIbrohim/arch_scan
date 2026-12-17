@@ -6,7 +6,7 @@
 **Repositori Proyek:** `https://github.com/MakdumIbrohim/arch_scan`
 
 > **Catatan Format Template (`template naskah JBI_2026.docx`):**  
-> Panjang judul: 13 kata (syarat JBI ≤ 15 kata) · Referensi: 15 (13 jurnal 2021–2026 = 86,7%, 2 preprint MCP = 13,3%, 1 artikel JBI `[1]`) · Struktur 6 bab + Referensi IEEE.
+> Panjang judul: 13 kata (syarat JBI ≤ 15 kata) · Referensi: 16 (13 jurnal 2021–2026 = 81,25%, 2 preprint MCP + 1 dokumentasi resmi Dart = 18,75%, 1 artikel JBI `[1]`) · Struktur 6 bab + Referensi IEEE.
 
 ---
 
@@ -88,7 +88,7 @@ Analisis artefak target (`camscanner-5-41-0-20210414.apk`) dijalankan menggunaka
 ### 3.2 Tahap 2: Arsitektur Rekonstruksi `ArchScan`
 Hasil pemetaan fitur dari Tahap 1 diterjemahkan secara *clean-room* ke dalam proyek `ArchScan` dengan pemisahan tanggung jawab ketat:
 * **Lapisan *Frontend* (Flutter *Layered MVVM*):** Memisahkan antarmuka (`lib/features/*/widgets/`), pengelola status berbasis `ChangeNotifier` dan `ListenableBuilder` (`lib/features/*/viewmodel/`), serta repositori penyimpanan lokal (`lib/data/document_repository.dart`).
-* **Jembatan *Native* (`dart:ffi`):** Binding C-ABI pada `lib/core/bridge/arch_scan_bridge.dart` yang memanggil fungsi `extern "C"` pada `rust/src/bridge.rs` secara langsung tanpa overhead serialisasi pesan *Platform Channel* [13], [14].
+* **Jembatan *Native* (`dart:ffi`):** Binding C-ABI pada `lib/core/bridge/arch_scan_bridge.dart` yang memuat pustaka dinamis `libarch_scan_core.so` melalui `DynamicLibrary.open`, memetakan simbol `extern "C"` pada `rust/src/bridge.rs` dengan `NativeFunction`, serta memanfaatkan `package:ffi` (`calloc`, `toNativeUtf8`) untuk pengelolaan memori dan konversi string secara langsung tanpa *overhead* serialisasi pesan *Platform Channel* [13], [14], [16].
 * **Lapisan *Core Engine* (Rust):**
   * `detection.rs`: Deteksi otomatis 4 sudut dokumen menggunakan operator gradien Sobel dari berkas citra maupun *stream* Y-plane kamera.
   * `perspective.rs`: Transformasi perspektif homografi untuk meluruskan dokumen terdistorsi [3].
@@ -249,3 +249,5 @@ Penulis mengucapkan terima kasih kepada `[Nama Instansi / Program Studi / Dosen 
 [14] L. D. Ring, A. Zamm, C. Mathys, and S. L. Kappel, "Liblsl.dart: A Dart native API for Lab Streaming Layer (LSL)," *Journal of Open Source Software*, vol. 11, no. 122, art. no. 10425, Jun. 2026, doi: 10.21105/joss.10425.
 
 [15] M. Munch, M. Lindner, J. Eriksson, P. Dzialo, and P. Lindgren, "Safety and Security Critical Systems with Rust," *Journal of Signal Processing Systems*, vol. 98, art. no. 40, 2026, doi: 10.1007/s11265-026-02011-x.
+
+[16] Dart Team, "C interop using dart:ffi," *Dart Documentation*, [Online]. Available: https://dart.dev/interop/c-interop. [Accessed: Dec. 17, 2026].

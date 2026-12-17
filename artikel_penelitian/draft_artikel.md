@@ -64,10 +64,10 @@ Białkowski dan Smołka [12] membandingkan efisiensi waktu eksekusi antara Flutt
 
 | Klaster Kajian | Fokus Studi Terdahulu | Kontribusi dan Perbedaan Penelitian Ini |
 | :--- | :--- | :--- |
-| Pemrosesan Citra Dokumen & OCR | Evaluasi OCR pada slide [1], ekstraksi dokumen tidak terstruktur [2], koreksi homografi proyektif [3], dan metode binarisasi [4] | Mengintegrasikan deteksi tepi, koreksi perspektif homografi, dan filter peningkatan citra ke dalam *engine* Rust luring serta menguji dampaknya terhadap akurasi OCR |
+| Pemrosesan Citra Dokumen & OCR | Evaluasi OCR pada slide [1], ekstraksi dokumen tidak terstruktur [2], penilaian kualitas citra terdistorsi proyektif [3], dan survei metode binarisasi [4] | Mengintegrasikan deteksi tepi, koreksi perspektif homografi, dan filter peningkatan citra ke dalam *engine* Rust luring serta menguji dampaknya terhadap akurasi OCR |
 | Analisis Statis APK Android | Taksonomi analisis statis dan *obfuscation* [5], ekstraksi fitur APK [6], serta kerangka enam tahap *reverse engineering* [7] | Studi terdahulu berfokus pada deteksi malware; penelitian ini mengadaptasi analisis statis untuk pemetaan fitur *clean-room* aplikasi pemindai dokumen |
 | MCP & LLM untuk Rekayasa Perangkat Lunak | Protokol dan arsitektur MCP [8], [9], pemanfaatan LLM pada siklus rekayasa perangkat lunak [10], dan dekompilasi interaktif berbasis LLM [11] | Memanfaatkan REA MCP untuk mengorkestrasi pemetaan artefak statis APK secara terstruktur serta mengukur *precision* dan *recall* terhadap verifikasi manual |
-| Flutter, *Dart FFI*, & Rust | Efisiensi waktu Flutter vs *native* [12], benchmark jalur *native* FFI [13], pola C-ABI *Dart FFI* [14], dan keamanan memori Rust [15] | Menggabungkan arsitektur *Layered MVVM* Flutter dengan *core engine* Rust melalui *Dart FFI* pada aplikasi pemindai dokumen luring dan membandingkannya dengan Dart AOT |
+| Flutter, *Dart FFI*, & Rust | Efisiensi waktu Flutter vs *native* [12], benchmark pencarian *on-device* Flutter (FFI vs Dart AOT) [13], pola C-ABI *Dart FFI* [14], dan keamanan memori Rust [15] | Menggabungkan arsitektur *Layered MVVM* Flutter dengan *core engine* Rust melalui *Dart FFI* pada aplikasi pemindai dokumen luring dan membandingkannya dengan Dart AOT |
 
 ---
 

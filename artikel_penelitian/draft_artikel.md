@@ -101,9 +101,10 @@ Untuk menjawab rumusan masalah secara kuantitatif, penelitian ini menetapkan emp
    $$\text{Precision} = \frac{TP}{TP + FP}, \quad \text{Recall} = \frac{TP}{TP + FN}$$
 2. **Tingkat Kesesuaian Fitur (*Feature Parity*):** Persentase fitur inti lokal hasil inventarisasi REA MCP yang berhasil direkonstruksi dan lulus uji fungsional pada `ArchScan` (di luar fitur *cloud sync* yang dikecualikan pada batasan).
 3. **Pengujian Kualitas Kode & Fungsionalitas:** Eksekusi `cargo test` (*unit* & *integration test* Rust), `flutter analyze` (analisis statis Dart), dan `flutter test` (*unit test* ViewModel).
-4. **Benchmark Performa *Engine* & Kompresi PDF:**
-   * Perbandingan waktu eksekusi (`ms`) pemrosesan filter citra dokumen pada **Rust FFI** terhadap implementasi pembanding di **Dart murni** pada citra uji beresolusi identik.
-   * Pengukuran ukuran berkas keluaran (KB/MB), rasio kompresi (%), dan waktu ekspor (`ms`) untuk keempat preset kualitas PDF (`Original`, `High`, `Medium`, `Low`).
+4. **Benchmark Performa *Engine*, Kompresi PDF, & Akurasi OCR:**
+   * Perbandingan waktu eksekusi (`ms`) pemrosesan filter citra dokumen pada **Rust FFI** terhadap implementasi pembanding di **Dart AOT** pada citra uji beresolusi identik.
+   * Pengukuran ukuran berkas keluaran (KB), rasio kompresi (%), dan waktu ekspor (`ms`) untuk keempat preset kualitas PDF (`Original`, `High`, `Medium`, `Low`).
+   * Evaluasi akurasi pengenalan teks OCR (*Word Accuracy* *case-sensitive* sesuai Persamaan (1) Nugraha [1]: $\text{Accuracy} = \frac{\text{jumlah kata tepat}}{\text{jumlah kata aktual}}$) menggunakan Tesseract 5.5.5 sebelum dan sesudah *pipeline* koreksi perspektif serta filter citra Rust.
 
 ---
 
@@ -182,6 +183,20 @@ Selanjutnya, pengujian kompresi dan waktu ekspor PDF dijalankan melalui `ArchSca
 
 Data pada Tabel 5 dan Gambar 4 memperlihatkan dua temuan penting. Pertama, preset `High` (~300 DPI) menghasilkan ukuran berkas identik dengan `Original` (`201,2 KB` untuk 1 halaman; `1.004,8 KB` untuk 5 halaman) karena dimensi halaman pindai nyata sudah berada di bawah batas *downscaling* 300 DPI. Kedua, preset `Medium` dan `Low` secara konsisten memangkas ukuran berkas sebesar **`30,8%`** dan **`48,1%–48,2%`** (hampir separuh ukuran asli) dengan waktu ekspor di bawah `150 ms` untuk dokumen 5 halaman, memberikan opsi *trade-off* yang terukur antara ukuran penyimpanan dan ketajaman visual dokumen.
 
+### 4.5 Evaluasi Akurasi OCR Sebelum dan Sesudah *Pipeline* Rust
+Untuk menjawab saran penelitian terdahulu oleh Nugraha [1] terkait perlunya koreksi kemiringan (*skew correction*) dan *preprocessing* citra sebelum OCR, dilakukan pengujian kuantitatif menggunakan `Tesseract 5.5.5` (`-l eng --psm 6`) pada keempat tahap *pipeline* foto dokumen buku nyata (`164` kata *ground truth*, skrip `artikel_penelitian/eksperimen/evaluate_ocr_accuracy.py`). Hasil pengukuran disajikan pada Tabel 6.
+
+**Tabel 6. Evaluasi Akurasi OCR (*Word Accuracy*) Sebelum dan Sesudah *Pipeline* Citra Rust (`164` Kata *Ground Truth*)**
+
+| Tahap *Pipeline* Citra | Kata Tepat (*Case-Sensitive*) | *Word Accuracy* (*Case-Sensitive*) | *Word Accuracy* (*Case-Insensitive*) | Peningkatan vs Foto Asli |
+| :--- | :---: | :---: | :---: | :---: |
+| Foto Asli (Tanpa *Pipeline*) | `3 / 164` | `1,83%` | `1,83%` | `0,00` pp *(Baseline)* |
+| *Perspective Warp* + Rotasi 270° | `132 / 164` | `80,49%` | `84,15%` | `+78,66` pp |
+| *Magic Color* (*Warp* + *Enhancement*) | `134 / 164` | `81,71%` | `84,76%` | `+79,88` pp |
+| *Adaptive B&W* (*Warp* + Binarisasi) | `85 / 164` | `51,83%` | `52,44%` | `+50,00` pp |
+
+Tabel 6 mengonfirmasi secara empiris temuan Nugraha [1] dan Shemiakina dkk. [3]: pada foto asli yang miring, terrotasi, dan berbayangan, akurasi OCR hanya mencapai **`1,83%`** (hampir gagal total). Setelah melewati tahap *Perspective Warp* dan rotasi pada *engine* Rust, akurasi melonjak drastis menjadi **`80,49%`** (`+78,66` poin persentase) dan mencapai puncak **`81,71%`** (`84,76%` *case-insensitive*) pada mode ***Magic Color***. Temuan menarik lainnya adalah mode *Adaptive B&W* menghasilkan akurasi lebih rendah (`51,83%`) dibanding *Magic Color* karena penebalan guratan huruf (*stroke thickening*) pada teks buku berukuran kecil membuat spasi antarkata yang sempit menyatu—sekaligus memvalidasi keputusan desain `ArchScan` untuk menetapkan ***Magic Color*** sebagai filter pindaian bawaan (*default*).
+
 ---
 
 ## 5. Kesimpulan dan Saran
@@ -189,11 +204,11 @@ Data pada Tabel 5 dan Gambar 4 memperlihatkan dua temuan penting. Pertama, prese
 ### 5.1 Kesimpulan
 1. Pemanfaatan **REA MCP** terbukti efektif dan akurat untuk pemetaan awal artefak statis APK secara *clean-room*, mencapai *precision* `100,0%` pada seluruh kategori (metadata/`signature`, `res/layout/`, dan `res/raw/`/`assets/`), kesesuaian inventaris entri `99,98%` (`5.524` vs `5.523`), serta *recall* `92,0%` pada pemetaan fitur berbasis layout (dengan 2 fitur sekunder terlewat dan keterbatasan modul JADX yang tidak aktif).
 2. Rekonstruksi aplikasi pemindai dokumen luring **`ArchScan`** dengan arsitektur Flutter *Layered MVVM* dan *core engine* Rust melalui `dart:ffi` berhasil mencapai *feature parity* **`94,4%`** (`17/18` fitur inti luring) serta lulus seluruh pengujian otomatis (`9/9` `cargo test`, `0` error `flutter analyze`, dan `5/5` `flutter test`).
-3. Hasil benchmark empiris pada foto dokumen nyata (`899 × 1600` px) membuktikan bahwa komputasi citra pada **Rust (`--release`)** lebih cepat **`1,03×` hingga `5,00×`** dibandingkan **Dart AOT** pada algoritma piksel identik (dengan latensi *end-to-end* Rust FFI `80,38–129,07 ms`), sementara modul ekspor PDF multi-preset mampu menekan ukuran berkas hingga **`30,8%`** (`Medium`) dan **`48,2%`** (`Low`) dalam waktu `131–150 ms` untuk dokumen 5 halaman.
+3. Hasil benchmark empiris pada foto dokumen nyata (`899 × 1600` px) membuktikan bahwa komputasi citra pada **Rust (`--release`)** lebih cepat **`1,03×` hingga `5,00×`** dibandingkan **Dart AOT** pada algoritma piksel identik (latensi *end-to-end* Rust FFI `80,38–129,07 ms`), modul ekspor PDF menekan ukuran berkas hingga **`30,8%`** (`Medium`) dan **`48,2%`** (`Low`), serta *pipeline* koreksi perspektif dan *Magic Color* meningkatkan akurasi OCR dari **`1,83%`** menjadi **`81,71%`** (`84,76%` *case-insensitive*).
 
 ### 5.2 Saran
-1. Mengintegrasikan modul dekompilasi JADX (`REA_JADX_MCP_JAR`) dan memperluas objek uji pada lebih dari satu APK pemindai dokumen untuk mengukur generalisasi akurasi REA MCP pada analisis alur logika kode.
-2. Menambahkan evaluasi kuantitatif akurasi OCR (*Character Error Rate* / *Word Error Rate*) pada foto dokumen fisik sebelum dan sesudah penerapan *pipeline* koreksi perspektif dan binarisasi *engine* Rust, serta menguji benchmark langsung pada perangkat Android fisik kelas menengah dan bawah.
+1. Mengintegrasikan modul dekompilasi JADX (`REA_JADX_MCP_JAR`) dan memperluas objek uji pada lebih dari satu APK pemindai dokumen untuk menguji generalisasi akurasi REA MCP pada analisis alur logika kode.
+2. Menyempurnakan parameter *thresholding* pada filter *Adaptive B&W* agar tidak menebalkan guratan teks berukuran kecil, serta menguji benchmark langsung pada perangkat Android fisik kelas menengah dan bawah.
 
 ---
 

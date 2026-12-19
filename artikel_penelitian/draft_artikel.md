@@ -95,8 +95,8 @@ Analisis artefak target (`camscanner-5-41-0-20210414.apk`) dijalankan menggunaka
 
 Hasil pemetaan fitur dari Tahap 1 diterjemahkan secara *clean-room* ke dalam proyek `ArchScan` dengan pemisahan tanggung jawab ketat:
 
-* **Lapisan *Frontend* (Flutter *Layered MVVM*):** Memisahkan antarmuka (`lib/features/*/widgets/`), pengelola status berbasis `ChangeNotifier` dan `ListenableBuilder` (`lib/features/*/viewmodel/`), serta repositori penyimpanan lokal (`lib/data/document_repository.dart`).
-* **Jembatan *Native* (`dart:ffi`):** Binding C-ABI pada `lib/core/bridge/arch_scan_bridge.dart` yang memuat pustaka dinamis `libarch_scan_core.so` melalui `DynamicLibrary.open`, memetakan simbol `extern "C"` pada `rust/src/bridge.rs` dengan `NativeFunction`, serta memanfaatkan `package:ffi` (`calloc`, `toNativeUtf8`) untuk pengelolaan memori dan konversi string secara langsung tanpa *overhead* serialisasi pesan *Platform Channel* [13], [14], [16].
+* **Lapisan *Frontend* (Flutter *Layered MVVM*):** Memisahkan komponen antarmuka (*View*), pengelola status (*ViewModel*) berbasis `ChangeNotifier` dan `ListenableBuilder`, serta repositori penyimpanan lokal (`DocumentRepository`).
+* **Jembatan *Native* (`dart:ffi`):** Lapisan *binding* C-ABI (`ArchScanBridge`) yang memuat pustaka dinamis `libarch_scan_core.so` melalui `DynamicLibrary.open`, memetakan simbol `extern "C"` pada modul jembatan Rust dengan `NativeFunction`, serta memanfaatkan `package:ffi` (`calloc`, `toNativeUtf8`) untuk pengelolaan memori dan konversi string secara langsung tanpa *overhead* serialisasi pesan *Platform Channel* [13], [14], [16].
 * **Lapisan *Core Engine* (Rust):**
   * `detection.rs`: Deteksi otomatis 4 sudut dokumen menggunakan operator gradien Sobel dari berkas citra maupun *stream* Y-plane kamera.
   * `perspective.rs`: Transformasi perspektif homografi untuk meluruskan dokumen terdistorsi [3].
@@ -124,11 +124,11 @@ Untuk menjawab rumusan masalah secara kuantitatif, penelitian ini menetapkan emp
 
 ### 4.1 Hasil Inspeksi Statis Target Menggunakan REA MCP
 
-Berdasarkan eksekusi `inspect_apk_signature` dan `inspect_artifact` terhadap berkas target `camscanner-5-41-0-20210414.apk`, REA MCP mengidentifikasi ukuran berkas sebesar `41.388.149` byte dengan digest `SHA-256: 78f0de11b3ceb7ea3114d5070db7e9c960b7937bf32f5ee6c929d1d102962be4` serta total `5.524` entri berkas di dalam paket split base APK (`BNDLTOOL.SF`). Rincian inventarisasi modul fitur dan tabel *Gap Analysis* terdokumentasi lengkap pada repositori proyek (`refrensi/analisis_rea_camscanner.md`).
+Berdasarkan eksekusi `inspect_apk_signature` dan `inspect_artifact` terhadap berkas target `camscanner-5-41-0-20210414.apk`, REA MCP mengidentifikasi ukuran berkas sebesar `41.388.149` byte dengan digest SHA-256 `78f0de11...102962be4` serta total `5.524` entri berkas di dalam paket split base APK (`BNDLTOOL.SF`). Dari inventarisasi *resource* pada direktori `res/layout/`, `res/raw/`, dan `assets/`, dipetakan 18 fitur inti pemindai dokumen luring (seperti pemindaian tunggal dan *batch*, deteksi tepi langsung, *auto-crop* perspektif, mode buku, Kartu ID, OCR teks dan tabel, tanda tangan digital, *inpainting*, kode QR, kompresi dan enkripsi PDF, ekspor Word, serta folder PIN) yang dijadikan acuan fungsional tahap rekonstruksi.
 
 ### 4.2 Evaluasi Akurasi Pemetaan REA MCP
 
-Pengujian verifikasi silang dijalankan menggunakan skrip `artikel_penelitian/eksperimen/verify_rea_accuracy.py` (dengan `hashlib` dan `zipfile` Python) terhadap berkas asli `camscanner_real.apk` pada lingkungan uji Linux `7.3.6-1-cachyos x86_64`, prosesor Intel Core i3-1115G4 @ 3,00 GHz (4 *thread*), RAM 11 GiB. Hasil perbandingan antara keluaran REA MCP dan verifikasi manual dirangkum pada Tabel 2.
+Pengujian verifikasi silang dijalankan menggunakan program verifikasi berbasis pustaka `hashlib` dan `zipfile` Python terhadap berkas APK target pada lingkungan uji Linux `7.3.6-1-cachyos x86_64`, prosesor Intel Core i3-1115G4 @ 3,00 GHz (4 *thread*), RAM 11 GiB. Hasil perbandingan antara keluaran REA MCP dan verifikasi manual dirangkum pada Tabel 2.
 
 **Tabel 2. Hasil Uji Akurasi Pemetaan Artefak Statis REA MCP vs Verifikasi Manual**
 
@@ -144,7 +144,7 @@ Hasil Tabel 2 menunjukkan bahwa seluruh 6 atribut metadata dan *signature* (ukur
 
 ### 4.3 Implementasi Rekonstruksi dan *Feature Parity*
 
-Arsitektur `ArchScan` berhasil diimplementasikan dengan pemisahan lapisan Flutter *Layered MVVM* dan *engine* Rust FFI. Pengujian fungsional, analisis statis kode, dan rekapitulasi *feature parity* terhadap 18 fitur inti luring pada `refrensi/analisis_rea_camscanner.md` dirangkum pada Tabel 3.
+Arsitektur `ArchScan` berhasil diimplementasikan dengan pemisahan lapisan Flutter *Layered MVVM* dan *engine* Rust FFI. Pengujian fungsional, analisis statis kode, dan rekapitulasi *feature parity* terhadap 18 fitur inti luring hasil pemetaan REA MCP dirangkum pada Tabel 3.
 
 **Tabel 3. Ringkasan Pengujian Unit, Analisis Statis, dan *Feature Parity***
 
@@ -158,9 +158,9 @@ Arsitektur `ArchScan` berhasil diimplementasikan dengan pemisahan lapisan Flutte
 
 ### 4.4 Benchmark Performa Rust FFI dan Kompresi PDF
 
-Pengujian performa dilakukan menggunakan foto dokumen kertas cetak nyata dari kamera ponsel (`artikel_penelitian/eksperimen/image.png`, beresolusi `899 × 1600` piksel, `4.315.200` byte RGB mentah, `256,4` KB JPEG kualitas 92) yang memiliki kemiringan, rotasi 90°, latar belakang meja/keyboard, serta bayangan lipatan buku. Pengukuran perbandingan *apples-to-apples* antara implementasi **Dart AOT** (`dart compile exe` pada `arch_scan/tool/benchmark_research.dart`) dan **Rust (`--release`)** (`arch_scan/rust/examples/bench_core.rs`) dijalankan pada algoritma piksel yang identik sebanyak 10 iterasi setelah 1 kali *warm-up* (Tabel 4 dan Gambar 2).
+Pengujian performa dilakukan menggunakan citra foto halaman buku cetak dari kamera ponsel (resolusi `899 × 1600` piksel, `4.315.200` byte RGB mentah, `256,4` KB JPEG kualitas 92) yang memiliki kemiringan, rotasi 90°, latar belakang meja, serta bayangan lipatan buku. Pengukuran perbandingan yang setara (*apples-to-apples*) antara implementasi **Dart AOT** (dikompilasi dengan `dart compile exe`) dan **Rust (`--release`)** dijalankan pada algoritma piksel yang identik sebanyak 10 iterasi setelah 1 kali *warm-up* (Tabel 4 dan Gambar 2).
 
-**Tabel 4. Perbandingan Waktu Eksekusi Pemrosesan Citra Foto Dokumen Nyata (`899 × 1600` px): Rust vs Dart AOT**
+**Tabel 4. Perbandingan Waktu Eksekusi Pemrosesan Citra (`899 × 1600` piksel): Rust vs Dart AOT**
 
 | Operasi Citra (Algoritma Identik, 10 Iterasi)      | Dart AOT (`ms`) | Rust `--release` (`ms`) | Percepatan (*Speedup*) |
 | :------------------------------------------------- | :---------------: | :-------------------------: | :----------------------: |
@@ -170,17 +170,17 @@ Pengujian performa dilakukan menggunakan foto dokumen kertas cetak nyata dari ka
 
 ![Perbandingan Waktu Eksekusi Pemrosesan Citra: Dart AOT vs Rust (--release)](gambar/fig2_benchmark_rust_vs_dart.png)
 
-**Gambar 2.** Perbandingan Waktu Eksekusi Pemrosesan Citra Foto Dokumen Nyata (`899 × 1600` px): Dart AOT vs Rust (`--release`)
+**Gambar 2.** Perbandingan Waktu Eksekusi Pemrosesan Citra (`899 × 1600` piksel): Dart AOT vs Rust (`--release`)
 
-![Perbandingan Visual Tahapan Pipeline Pemrosesan Citra Engine Rust](gambar/fig4_visual_pipeline_rust.png)
+![Hasil Tahapan Pemrosesan Citra pada Engine Rust](gambar/fig4_visual_pipeline_rust.png)
 
-**Gambar 3.** Perbandingan Visual Tahapan *Pipeline* Pemrosesan Citra *Engine* Rust pada Foto Dokumen Nyata: (a) Foto Asli, (b) *Perspective Warp* + Rotasi 270°, (c) *Magic Color*, dan (d) *Adaptive B&W*
+**Gambar 3.** Hasil Tahapan Pemrosesan Citra pada *Engine* Rust: (a) Citra Asli, (b) *Perspective Warp* + Rotasi 270°, (c) *Magic Color*, dan (d) *Adaptive B&W*
 
-Pada Tabel 4 dan Gambar 2, Rust secara konsisten lebih cepat dibanding Dart AOT pada seluruh operasi piksel, dengan percepatan paling mencolok sebesar **`5,00×`** pada operasi *Magic Color* (`9,64 ms` vs `48,16 ms`) dan **`1,80×`** pada *Grayscale/B&W* (`5,56 ms` vs `9,99 ms`) berkat optimasi *bounds-check* dan vektorisasi LLVM pada kompilasi `--release`. Pada *Homography Warp*, selisih percepatan lebih kecil (`1,03×`) karena akses memori acak (*random memory access*) pada interpolasi bilinear lebih dibatasi oleh latensi *cache* memori. Selain itu, pengujian jalur produksi penuh `ArchScanBridge.processPage` melalui `dart:ffi` (mencakup *decode* JPEG, *perspective warp*, rotasi 270°, filter adaptif `arch_scan_core`, dan *encode* JPEG) mencatat rata-rata **`80,38 ms`** (Warp Original), **`82,99 ms`** (Adaptive B&W), dan **`129,07 ms`** (Magic Color)—seluruhnya di bawah 0,13 detik. Secara visual (Gambar 3), *pipeline* Rust berhasil meluruskan halaman buku, memotong latar belakang meja/keyboard, menjernihkan bayangan kertas kekuningan pada mode *Magic Color*, dan menghasilkan binarisasi hitam-putih bersih siap OCR pada mode *Adaptive B&W*. Temuan ini sejalan dengan studi terdahulu [12], [13] serta mekanisme interoperabilitas langsung `dart:ffi` [16] yang menunjukkan bahwa memindahkan komputasi intensif dari Dart ke pustaka *native* kompilasi C-ABI menekan latensi sekaligus menjaga *UI thread* Flutter tetap responsif.
+Pada Tabel 4 dan Gambar 2, Rust secara konsisten lebih cepat dibanding Dart AOT pada seluruh operasi piksel, dengan percepatan paling mencolok sebesar **`5,00×`** pada operasi *Magic Color* (`9,64 ms` vs `48,16 ms`) dan **`1,80×`** pada *Grayscale/B&W* (`5,56 ms` vs `9,99 ms`) berkat optimasi *bounds-check* dan vektorisasi LLVM pada kompilasi `--release`. Pada *Homography Warp*, selisih percepatan lebih kecil (`1,03×`) karena akses memori acak (*random memory access*) pada interpolasi bilinear lebih dibatasi oleh latensi *cache* memori. Selain itu, pengujian jalur lengkap `ArchScanBridge.processPage` melalui `dart:ffi` (mencakup *decode* JPEG, *perspective warp*, rotasi 270°, filter adaptif `arch_scan_core`, dan *encode* JPEG) mencatat rata-rata **`80,38 ms`** (Warp Original), **`82,99 ms`** (Adaptive B&W), dan **`129,07 ms`** (Magic Color), seluruhnya di bawah 0,13 detik. Secara visual (Gambar 3), *pipeline* Rust berhasil meluruskan halaman buku, memotong latar belakang meja, menjernihkan bayangan kertas pada mode *Magic Color*, dan menghasilkan citra biner hitam-putih pada mode *Adaptive B&W*. Temuan ini sejalan dengan studi terdahulu [12], [13] serta mekanisme interoperabilitas langsung `dart:ffi` [16] yang menunjukkan bahwa memindahkan komputasi intensif dari Dart ke pustaka *native* kompilasi C-ABI menekan latensi sekaligus menjaga *UI thread* Flutter tetap responsif.
 
-Selanjutnya, pengujian kompresi dan waktu ekspor PDF dijalankan melalui `ArchScanBridge.generateConfiguredPdf` pada 4 preset kualitas menggunakan halaman hasil pindai nyata (`out_rust_magic.jpg`) untuk skenario dokumen 1 halaman dan 5 halaman (rata-rata 5 iterasi setelah 1 *warm-up*, Tabel 5 dan Gambar 4).
+Selanjutnya, pengujian kompresi dan waktu ekspor PDF dijalankan melalui `ArchScanBridge.generateConfiguredPdf` pada 4 preset kualitas menggunakan citra halaman hasil pindai mode *Magic Color* untuk skenario dokumen 1 halaman dan 5 halaman (rata-rata 5 iterasi setelah 1 *warm-up*, Tabel 5 dan Gambar 4).
 
-**Tabel 5. Hasil Pengujian Kompresi dan Waktu Ekspor PDF Multi-Preset (Foto Dokumen Nyata)**
+**Tabel 5. Hasil Pengujian Kompresi dan Waktu Ekspor PDF Multi-Preset**
 
 | Skenario Dokumen    | Preset Kualitas PDF   | Ukuran Keluaran (KB) |   Rasio Kompresi (%)   | Waktu Ekspor (`ms`) |
 | :------------------ | :-------------------- | :------------------: | :---------------------: | :-------------------: |
@@ -195,13 +195,13 @@ Selanjutnya, pengujian kompresi dan waktu ekspor PDF dijalankan melalui `ArchSca
 
 ![Evaluasi Ukuran Berkas dan Waktu Ekspor PDF Multi-Preset](gambar/fig3_kompresi_pdf.png)
 
-**Gambar 4.** Evaluasi Ukuran Berkas dan Waktu Ekspor PDF Multi-Preset untuk Dokumen 1 Halaman dan 5 Halaman Foto Dokumen Nyata
+**Gambar 4.** Perbandingan Ukuran Berkas dan Waktu Ekspor PDF Multi-Preset untuk Dokumen 1 Halaman dan 5 Halaman
 
 Data pada Tabel 5 dan Gambar 4 memperlihatkan dua temuan penting. Pertama, preset `High` (~300 DPI) menghasilkan ukuran berkas identik dengan `Original` (`201,2 KB` untuk 1 halaman; `1.004,8 KB` untuk 5 halaman) karena dimensi halaman pindai nyata sudah berada di bawah batas *downscaling* 300 DPI. Kedua, preset `Medium` dan `Low` secara konsisten memangkas ukuran berkas sebesar **`30,8%`** dan **`48,1%–48,2%`** (hampir separuh ukuran asli) dengan waktu ekspor di bawah `150 ms` untuk dokumen 5 halaman, memberikan opsi *trade-off* yang terukur antara ukuran penyimpanan dan ketajaman visual dokumen.
 
 ### 4.5 Evaluasi Akurasi OCR Sebelum dan Sesudah *Pipeline* Rust
 
-Untuk menjawab saran penelitian terdahulu oleh Nugraha [1] terkait perlunya koreksi kemiringan (*skew correction*) dan *preprocessing* citra sebelum OCR, dilakukan pengujian kuantitatif menggunakan `Tesseract 5.5.5` (`-l eng --psm 6`) pada keempat tahap *pipeline* foto dokumen buku nyata (`164` kata *ground truth*, skrip `artikel_penelitian/eksperimen/evaluate_ocr_accuracy.py`). Hasil pengukuran disajikan pada Tabel 6.
+Untuk menjawab saran penelitian terdahulu oleh Nugraha [1] terkait perlunya koreksi kemiringan (*skew correction*) dan *preprocessing* citra sebelum OCR, dilakukan pengujian kuantitatif menggunakan `Tesseract 5.5.5` (`-l eng --psm 6`) pada keempat tahap *pipeline* citra halaman buku (`164` kata *ground truth*). Hasil pengukuran disajikan pada Tabel 6.
 
 **Tabel 6. Evaluasi Akurasi OCR (*Word Accuracy*) Sebelum dan Sesudah *Pipeline* Citra Rust (`164` Kata *Ground Truth*)**
 

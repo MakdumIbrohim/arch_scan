@@ -26,101 +26,103 @@ def svg_to_png(svg_path: str, png_path: str, width_px: int = 2400):
 
 
 def build_fig1():
-    svg = """<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620">
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" width="900" height="540" viewBox="0 0 900 540">
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#111827"/>
     </marker>
     <style>
-      .title { font-family: 'DejaVu Sans', sans-serif; font-size: 16px; font-weight: bold; fill: #0F172A; }
-      .phase { font-family: 'DejaVu Sans', sans-serif; font-size: 11px; font-weight: bold; fill: #475569; letter-spacing: 0.6px; }
-      .box-title { font-family: 'DejaVu Sans', sans-serif; font-size: 13.5px; font-weight: bold; fill: #0F172A; }
-      .box-sub { font-family: 'DejaVu Sans', sans-serif; font-size: 11.5px; fill: #334155; }
-      .mono { font-family: 'DejaVu Sans Mono', monospace; font-size: 10.5px; fill: #1E293B; }
-      .pill { font-family: 'DejaVu Sans', sans-serif; font-size: 11px; font-weight: bold; fill: #FFFFFF; }
+      .stage-lbl { font-family: 'DejaVu Sans', sans-serif; font-size: 11px; font-weight: bold; fill: #111827; }
+      .box-title { font-family: 'DejaVu Sans', sans-serif; font-size: 12.5px; font-weight: bold; fill: #111827; }
+      .box-sub { font-family: 'DejaVu Sans', sans-serif; font-size: 11px; fill: #374151; }
+      .mono { font-family: 'DejaVu Sans Mono', monospace; font-size: 10.5px; fill: #1F2937; }
+      .edge-lbl { font-family: 'DejaVu Sans', sans-serif; font-size: 11px; font-style: italic; fill: #111827; }
     </style>
   </defs>
 
-  <rect width="960" height="620" fill="#FFFFFF"/>
-  <text x="480" y="34" text-anchor="middle" class="title">Alur Metodologi Penelitian dan Arsitektur Rekonstruksi ArchScan</text>
+  <rect width="900" height="540" fill="#FFFFFF"/>
 
   <!-- TAHAP 1 -->
-  <rect x="40" y="54" width="880" height="122" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-  <text x="58" y="76" class="phase">TAHAP 1 — INSPEKSI STATIS CLEAN-ROOM (REA MCP)</text>
+  <rect x="24" y="20" width="852" height="114" rx="2" fill="#FAFAFA" stroke="#6B7280" stroke-width="1" stroke-dasharray="5,3"/>
+  <rect x="36" y="11" width="230" height="18" fill="#FFFFFF"/>
+  <text x="42" y="24" class="stage-lbl">1. Inspeksi Statis APK (REA MCP)</text>
 
-  <rect x="60" y="90" width="235" height="68" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
-  <text x="177" y="114" text-anchor="middle" class="box-title">APK Referensi Target</text>
-  <text x="177" y="132" text-anchor="middle" class="mono">camscanner_real.apk</text>
-  <text x="177" y="148" text-anchor="middle" class="box-sub">41,4 MB · 5.523–5.524 entri</text>
+  <rect x="44" y="44" width="236" height="72" rx="2" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+  <text x="162" y="68" text-anchor="middle" class="box-title">APK Referensi</text>
+  <text x="162" y="86" text-anchor="middle" class="mono">camscanner_real.apk</text>
+  <text x="162" y="103" text-anchor="middle" class="box-sub">41,4 MB (5.523 entri)</text>
 
-  <line x1="295" y1="124" x2="345" y2="124" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="280" y1="80" x2="328" y2="80" stroke="#111827" stroke-width="1.3" marker-end="url(#arrow)"/>
 
-  <rect x="352" y="90" width="256" height="68" rx="8" fill="#ECFEFF" stroke="#0891B2" stroke-width="1.5"/>
-  <text x="480" y="114" text-anchor="middle" class="box-title">Server REA MCP (JSON-RPC)</text>
-  <text x="480" y="132" text-anchor="middle" class="mono">inspect_apk_signature</text>
-  <text x="480" y="148" text-anchor="middle" class="mono">inspect_artifact · analysis_view</text>
+  <rect x="332" y="44" width="236" height="72" rx="2" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+  <text x="450" y="68" text-anchor="middle" class="box-title">Server REA MCP</text>
+  <text x="450" y="86" text-anchor="middle" class="mono">inspect_apk_signature</text>
+  <text x="450" y="103" text-anchor="middle" class="mono">inspect_artifact</text>
 
-  <line x1="608" y1="124" x2="658" y2="124" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="568" y1="80" x2="616" y2="80" stroke="#111827" stroke-width="1.3" marker-end="url(#arrow)"/>
 
-  <rect x="665" y="90" width="235" height="68" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.5"/>
-  <text x="782" y="114" text-anchor="middle" class="box-title">Inventaris &amp; Gap Analysis</text>
-  <text x="782" y="132" text-anchor="middle" class="box-sub">res/layout/ · res/raw/ · assets/</text>
-  <text x="782" y="148" text-anchor="middle" class="box-sub">Pemetaan 18 Fitur Inti Luring</text>
+  <rect x="620" y="44" width="236" height="72" rx="2" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+  <text x="738" y="68" text-anchor="middle" class="box-title">Pemetaan Fitur</text>
+  <text x="738" y="86" text-anchor="middle" class="mono">res/layout/ , res/raw/</text>
+  <text x="738" y="103" text-anchor="middle" class="box-sub">18 fitur inti luring</text>
 
-  <!-- Arrow Tahap 1 -> Tahap 2 -->
-  <line x1="480" y1="176" x2="480" y2="208" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <!-- Arrow 1 -> 2 -->
+  <line x1="450" y1="134" x2="450" y2="168" stroke="#111827" stroke-width="1.3" marker-end="url(#arrow)"/>
 
   <!-- TAHAP 2 -->
-  <rect x="40" y="216" width="880" height="248" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-  <text x="58" y="238" class="phase">TAHAP 2 — ARSITEKTUR REKONSTRUKSI ARCHSCAN (OFFLINE-FIRST)</text>
+  <rect x="24" y="172" width="852" height="222" rx="2" fill="#FAFAFA" stroke="#6B7280" stroke-width="1" stroke-dasharray="5,3"/>
+  <rect x="36" y="163" width="248" height="18" fill="#FFFFFF"/>
+  <text x="42" y="176" class="stage-lbl">2. Arsitektur Rekonstruksi ArchScan</text>
 
   <!-- Flutter Layer -->
-  <rect x="60" y="252" width="840" height="72" rx="8" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.6"/>
-  <rect x="74" y="264" width="170" height="22" rx="4" fill="#1D4ED8"/>
-  <text x="159" y="279" text-anchor="middle" class="pill">FRONTEND — FLUTTER</text>
-  <text x="260" y="279" class="box-title">Arsitektur Layered MVVM</text>
-  <text x="74" y="308" class="mono">Views (lib/features/*/widgets/)  →  ViewModels (ChangeNotifier)  →  DocumentRepository (Local Storage)</text>
+  <rect x="44" y="194" width="812" height="68" rx="2" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+  <rect x="44" y="194" width="812" height="24" fill="#E5E7EB" stroke="#111827" stroke-width="1.2"/>
+  <text x="56" y="210" class="box-title">Lapisan Antarmuka: Flutter (Layered MVVM)</text>
+  <text x="450" y="244" text-anchor="middle" class="mono">Views (widgets/)   →   ViewModels (ChangeNotifier)   →   DocumentRepository (Local Storage)</text>
 
-  <!-- FFI Bridge -->
-  <line x1="480" y1="324" x2="480" y2="376" stroke="#334155" stroke-width="2.2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
-  <rect x="260" y="336" width="440" height="26" rx="13" fill="#0F172A"/>
-  <text x="480" y="353" text-anchor="middle" class="pill">dart:ffi · C-ABI Zero-Serialization (arch_scan_bridge.dart)</text>
+  <!-- FFI Connector -->
+  <line x1="450" y1="262" x2="450" y2="306" stroke="#111827" stroke-width="1.4" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="462" y="288" class="edge-lbl">dart:ffi (C-ABI, arch_scan_bridge.dart)</text>
 
   <!-- Rust Layer -->
-  <rect x="60" y="382" width="840" height="68" rx="8" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.6"/>
-  <rect x="74" y="394" width="210" height="22" rx="4" fill="#C2410C"/>
-  <text x="179" y="409" text-anchor="middle" class="pill">CORE ENGINE — RUST (.so)</text>
-  <text x="300" y="409" class="box-title">libarch_scan_core.so (Memory-Safe Native Core)</text>
+  <rect x="44" y="308" width="812" height="72" rx="2" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+  <rect x="44" y="308" width="812" height="24" fill="#E5E7EB" stroke="#111827" stroke-width="1.2"/>
+  <text x="56" y="324" class="box-title">Lapisan Core Engine: Rust (libarch_scan_core.so)</text>
 
-  <rect x="74" y="422" width="148" height="20" rx="4" fill="#FFEDD5" stroke="#FB923C"/>
-  <text x="148" y="436" text-anchor="middle" class="mono">detection.rs</text>
-  <rect x="234" y="422" width="154" height="20" rx="4" fill="#FFEDD5" stroke="#FB923C"/>
-  <text x="311" y="436" text-anchor="middle" class="mono">perspective.rs</text>
-  <rect x="400" y="422" width="166" height="20" rx="4" fill="#FFEDD5" stroke="#FB923C"/>
-  <text x="483" y="436" text-anchor="middle" class="mono">enhancement.rs</text>
-  <rect x="578" y="422" width="148" height="20" rx="4" fill="#FFEDD5" stroke="#FB923C"/>
-  <text x="652" y="436" text-anchor="middle" class="mono">pdf.rs (4 Preset)</text>
-  <rect x="738" y="422" width="148" height="20" rx="4" fill="#FFEDD5" stroke="#FB923C"/>
-  <text x="812" y="436" text-anchor="middle" class="mono">crypto.rs (RC4)</text>
+  <rect x="58" y="342" width="146" height="28" rx="2" fill="#F9FAFB" stroke="#374151" stroke-width="1"/>
+  <text x="131" y="360" text-anchor="middle" class="mono">detection.rs</text>
 
-  <!-- Arrow Tahap 2 -> Tahap 3 -->
-  <line x1="480" y1="464" x2="480" y2="496" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="217" y="342" width="146" height="28" rx="2" fill="#F9FAFB" stroke="#374151" stroke-width="1"/>
+  <text x="290" y="360" text-anchor="middle" class="mono">perspective.rs</text>
+
+  <rect x="376" y="342" width="148" height="28" rx="2" fill="#F9FAFB" stroke="#374151" stroke-width="1"/>
+  <text x="450" y="360" text-anchor="middle" class="mono">enhancement.rs</text>
+
+  <rect x="537" y="342" width="146" height="28" rx="2" fill="#F9FAFB" stroke="#374151" stroke-width="1"/>
+  <text x="610" y="360" text-anchor="middle" class="mono">pdf.rs</text>
+
+  <rect x="696" y="342" width="146" height="28" rx="2" fill="#F9FAFB" stroke="#374151" stroke-width="1"/>
+  <text x="769" y="360" text-anchor="middle" class="mono">crypto.rs</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="450" y1="394" x2="450" y2="428" stroke="#111827" stroke-width="1.3" marker-end="url(#arrow)"/>
 
   <!-- TAHAP 3 -->
-  <rect x="40" y="504" width="880" height="96" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-  <text x="58" y="526" class="phase">TAHAP 3 — PENGUJIAN &amp; EVALUASI EMPIRIS</text>
+  <rect x="24" y="432" width="852" height="90" rx="2" fill="#FAFAFA" stroke="#6B7280" stroke-width="1" stroke-dasharray="5,3"/>
+  <rect x="36" y="423" width="185" height="18" fill="#FFFFFF"/>
+  <text x="42" y="436" class="stage-lbl">3. Pengujian dan Evaluasi</text>
 
-  <rect x="60" y="538" width="262" height="48" rx="7" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
-  <text x="191" y="558" text-anchor="middle" class="box-title">1. Akurasi REA MCP</text>
-  <text x="191" y="575" text-anchor="middle" class="box-sub">TP/FP/FN · Precision &amp; Recall</text>
+  <rect x="44" y="452" width="256" height="54" rx="2" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+  <text x="172" y="474" text-anchor="middle" class="box-title">Akurasi REA MCP</text>
+  <text x="172" y="493" text-anchor="middle" class="box-sub">TP, FP, FN, Precision, Recall</text>
 
-  <rect x="349" y="538" width="262" height="48" rx="7" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
-  <text x="480" y="558" text-anchor="middle" class="box-title">2. Feature Parity &amp; Uji Unit</text>
-  <text x="480" y="575" text-anchor="middle" class="box-sub">cargo test · flutter analyze/test</text>
+  <rect x="322" y="452" width="256" height="54" rx="2" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+  <text x="450" y="474" text-anchor="middle" class="box-title">Feature Parity &amp; Uji Unit</text>
+  <text x="450" y="493" text-anchor="middle" class="box-sub">cargo test, flutter analyze/test</text>
 
-  <rect x="638" y="538" width="262" height="48" rx="7" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
-  <text x="769" y="558" text-anchor="middle" class="box-title">3. Benchmark Performa</text>
-  <text x="769" y="575" text-anchor="middle" class="box-sub">Rust vs Dart AOT · Kompresi PDF</text>
+  <rect x="600" y="452" width="256" height="54" rx="2" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+  <text x="728" y="474" text-anchor="middle" class="box-title">Benchmark &amp; Akurasi OCR</text>
+  <text x="728" y="493" text-anchor="middle" class="box-sub">Rust vs Dart AOT, PDF, OCR</text>
 </svg>
 """
     svg_path = os.path.join(OUT_DIR, "fig1_arsitektur_metodologi.svg")
@@ -154,8 +156,8 @@ def build_fig2():
     .badge { font-family: 'DejaVu Sans', sans-serif; font-size: 11px; font-weight: bold; fill: #065F46; }
   </style>""",
         f'  <rect width="{W}" height="{H}" fill="#FFFFFF"/>',
-        f'  <text x="{W/2}" y="30" text-anchor="middle" class="title">Perbandingan Waktu Eksekusi Pemrosesan Citra: Dart AOT vs Rust (--release)</text>',
-        f'  <text x="{W/2}" y="50" text-anchor="middle" class="sub">Foto Dokumen Nyata (899 × 1600 px, 10 Iterasi, Algoritma Identik — Lebih Rendah Lebih Baik)</text>',
+        f'  <text x="{W/2}" y="30" text-anchor="middle" class="title">Perbandingan Waktu Eksekusi Pemrosesan Citra</text>',
+        f'  <text x="{W/2}" y="50" text-anchor="middle" class="sub">Resolusi 899 × 1600 piksel (rata-rata 10 iterasi, algoritma identik)</text>',
     ]
 
     # Horizontal gridlines & Y ticks
@@ -188,13 +190,15 @@ def build_fig2():
 
         lines.append(f'  <rect x="{bx1:.1f}" y="{by1:.1f}" width="{bar_w}" height="{h1:.1f}" rx="4" fill="#3B82F6"/>')
         lines.append(f'  <rect x="{bx2:.1f}" y="{by2:.1f}" width="{bar_w}" height="{h2:.1f}" rx="4" fill="#EA580C"/>')
-        lines.append(f'  <text x="{bx1+bar_w/2:.1f}" y="{by1-7:.1f}" text-anchor="middle" class="val">{dart_ms:.2f} ms</text>')
-        lines.append(f'  <text x="{bx2+bar_w/2:.1f}" y="{by2-7:.1f}" text-anchor="middle" class="val">{rust_ms:.2f} ms</text>')
+        d_txt = f"{dart_ms:.2f}".replace(".", ",")
+        r_txt = f"{rust_ms:.2f}".replace(".", ",")
+        lines.append(f'  <text x="{bx1+bar_w/2:.1f}" y="{by1-7:.1f}" text-anchor="middle" class="val">{d_txt} ms</text>')
+        lines.append(f'  <text x="{bx2+bar_w/2:.1f}" y="{by2-7:.1f}" text-anchor="middle" class="val">{r_txt} ms</text>')
 
-        # Speedup pill above tallest bar
-        top_y = min(by1, by2) - 36
-        lines.append(f'  <rect x="{cx-48:.1f}" y="{top_y:.1f}" width="96" height="22" rx="11" fill="#D1FAE5" stroke="#10B981"/>')
-        lines.append(f'  <text x="{cx:.1f}" y="{top_y+15:.1f}" text-anchor="middle" class="badge">{speedup} cepat</text>')
+        # Speedup pill above tallest bar with clean spacing
+        top_y = min(by1, by2) - 46
+        lines.append(f'  <rect x="{cx-34:.1f}" y="{top_y:.1f}" width="68" height="22" rx="11" fill="#D1FAE5" stroke="#10B981"/>')
+        lines.append(f'  <text x="{cx:.1f}" y="{top_y+15:.1f}" text-anchor="middle" class="badge">{speedup}</text>')
 
         parts = label.split("\n")
         lines.append(f'  <text x="{cx:.1f}" y="{y1+22}" text-anchor="middle" class="axis" font-weight="bold">{parts[0]}</text>')
@@ -215,7 +219,7 @@ def build_fig3():
     W, H = 940, 450
     panels = [
         {
-            "title": "(a) Dokumen 1 Halaman (Hasil Pindai Nyata)",
+            "title": "(a) Dokumen 1 Halaman",
             "x0": 82, "x1": 438, "max_kb": 250.0, "ticks": [0, 50, 100, 150, 200, 250],
             "rows": [
                 ("Original", 201.2, "0%", "34,4 ms"),
@@ -225,7 +229,7 @@ def build_fig3():
             ],
         },
         {
-            "title": "(b) Dokumen 5 Halaman (Hasil Pindai Nyata)",
+            "title": "(b) Dokumen 5 Halaman",
             "x0": 545, "x1": 905, "max_kb": 1200.0, "ticks": [0, 250, 500, 750, 1000],
             "rows": [
                 ("Original", 1004.8, "0%", "141,8 ms"),
@@ -250,8 +254,8 @@ def build_fig3():
     .save { font-family: 'DejaVu Sans', sans-serif; font-size: 10px; font-weight: bold; fill: #065F46; }
   </style>""",
         f'  <rect width="{W}" height="{H}" fill="#FFFFFF"/>',
-        f'  <text x="{W/2}" y="30" text-anchor="middle" class="title">Evaluasi Ukuran Berkas dan Waktu Ekspor PDF Multi-Preset (Rust pdf.rs)</text>',
-        f'  <text x="{W/2}" y="49" text-anchor="middle" class="sub">Rata-rata 5 Iterasi pada Foto Dokumen Nyata — Persentase Menunjukkan Penghematan terhadap Baseline Original</text>',
+        f'  <text x="{W/2}" y="30" text-anchor="middle" class="title">Perbandingan Ukuran Berkas dan Waktu Ekspor PDF</text>',
+        f'  <text x="{W/2}" y="49" text-anchor="middle" class="sub">Rata-rata 5 iterasi pada empat preset kualitas (persentase terhadap baseline Original)</text>',
     ]
 
     for p in panels:
@@ -282,7 +286,7 @@ def build_fig3():
             lines.append(f'  <text x="{cx:.1f}" y="{y1+20}" text-anchor="middle" class="axis" font-weight="bold">{preset}</text>')
             lines.append(f'  <text x="{cx:.1f}" y="{y1+36}" text-anchor="middle" class="sub">{t_str}</text>')
 
-    lines.append(f'  <text x="{W/2}" y="428" text-anchor="middle" class="sub">Catatan: Nilai di bawah nama preset menunjukkan rata-rata waktu ekspor PDF (ms) melalui ArchScanBridge.generateConfiguredPdf.</text>')
+    lines.append(f'  <text x="{W/2}" y="428" text-anchor="middle" class="sub">Nilai di bawah nama preset menunjukkan rata-rata waktu ekspor PDF (ms).</text>')
     lines.append("</svg>")
     svg_path = os.path.join(OUT_DIR, "fig3_kompresi_pdf.svg")
     png_path = os.path.join(OUT_DIR, "fig3_kompresi_pdf.png")
@@ -293,29 +297,28 @@ def build_fig3():
 
 
 def build_fig4():
-    # 4-panel visual pipeline comparison from actual Rust FFI output on real smartphone photo
+    # 4-panel visual pipeline comparison from actual Rust FFI output
     items = [
-        ("(a) Foto Dokumen Asli\n(Miring, Rotasi & Bayangan)", os.path.join(EXP_DIR, "real_doc.jpg")),
-        ("(b) Perspective Warp + Rotasi\n(Homografi Rust)", os.path.join(EXP_DIR, "out_rust_warp.jpg")),
-        ("(c) Filter Magic Color\n(Latar Putih & Kontras Tajam)", os.path.join(EXP_DIR, "out_rust_magic.jpg")),
-        ("(d) Filter Adaptive B&W\n(Binarisasi Siap OCR)", os.path.join(EXP_DIR, "out_rust_bw.jpg")),
+        ("(a) Citra Asli", os.path.join(EXP_DIR, "real_doc.jpg")),
+        ("(b) Perspective Warp", os.path.join(EXP_DIR, "out_rust_warp.jpg")),
+        ("(c) Magic Color", os.path.join(EXP_DIR, "out_rust_magic.jpg")),
+        ("(d) Adaptive B&W", os.path.join(EXP_DIR, "out_rust_bw.jpg")),
     ]
     pw, ph = 520, 735
     pad = 40
-    top_h = 110
-    bottom_h = 105
+    top_h = 100
+    bottom_h = 78
     total_w = pad * 5 + pw * 4
     total_h = top_h + ph + bottom_h
 
     canvas = Image.new("RGB", (total_w, total_h), (255, 255, 255))
     draw = ImageDraw.Draw(canvas)
-    font_title = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 38)
+    font_title = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 36)
     font_cap = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 26)
-    font_sub = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans.ttf", 22)
 
-    title = "Perbandingan Visual Tahapan Pipeline Pemrosesan Citra Engine Rust (ArchScan)"
+    title = "Hasil Tahapan Pemrosesan Citra pada Engine Rust"
     tb = draw.textbbox((0, 0), title, font=font_title)
-    draw.text(((total_w - (tb[2] - tb[0])) // 2, 34), title, fill=(15, 23, 42), font=font_title)
+    draw.text(((total_w - (tb[2] - tb[0])) // 2, 32), title, fill=(15, 23, 42), font=font_title)
 
     for i, (caption, path) in enumerate(items):
         x = pad + i * (pw + pad)
@@ -325,11 +328,8 @@ def build_fig4():
         canvas.paste(thumb, (x, y))
         draw.rectangle([x - 2, y - 2, x + pw + 2, y + ph + 2], outline=(100, 116, 139), width=3)
 
-        line1, line2 = caption.split("\n")
-        b1 = draw.textbbox((0, 0), line1, font=font_cap)
-        b2 = draw.textbbox((0, 0), line2, font=font_sub)
-        draw.text((x + (pw - (b1[2] - b1[0])) // 2, y + ph + 18), line1, fill=(15, 23, 42), font=font_cap)
-        draw.text((x + (pw - (b2[2] - b2[0])) // 2, y + ph + 54), line2, fill=(71, 85, 105), font=font_sub)
+        b1 = draw.textbbox((0, 0), caption, font=font_cap)
+        draw.text((x + (pw - (b1[2] - b1[0])) // 2, y + ph + 22), caption, fill=(15, 23, 42), font=font_cap)
 
     out_path = os.path.join(OUT_DIR, "fig4_visual_pipeline_rust.png")
     canvas.save(out_path, dpi=(300, 300))

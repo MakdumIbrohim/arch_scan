@@ -218,16 +218,9 @@ Tabel 6 mengonfirmasi secara empiris temuan Nugraha [1] dan Shemiakina dkk. [3]:
 
 ## 5. Kesimpulan dan Saran
 
-### 5.1 Kesimpulan
+Penelitian ini menunjukkan bahwa pemanfaatan REA MCP efektif untuk pemetaan awal artefak statis APK secara clean-room dengan precision 100,0%, kesesuaian inventaris entri 99,98%, dan recall 92,0% pada pemetaan fitur berbasis layout. Rekonstruksi aplikasi pemindai dokumen luring ArchScan berbasis Flutter (Layered MVVM) dan core engine Rust melalui dart:ffi mencapai feature parity 94,4% (17 dari 18 fitur inti luring) serta lulus seluruh pengujian otomatis (9/9 cargo test, 0 error flutter analyze, dan 5/5 flutter test). Pada pengujian citra halaman buku (899 × 1600 piksel), Rust (--release) tercatat 1,03× hingga 5,00× lebih cepat dibandingkan Dart AOT, modul ekspor PDF memangkas ukuran berkas hingga 30,8% (Medium) dan 48,2% (Low), serta pipeline koreksi perspektif dan filter Magic Color meningkatkan akurasi OCR dari 1,83% menjadi 81,71% (84,76% case-insensitive).
 
-1. Pemanfaatan REA MCP terbukti efektif dan akurat untuk pemetaan awal artefak statis APK secara clean-room, mencapai precision 100,0% pada seluruh kategori (metadata/signature, res/layout/, dan res/raw//assets/), kesesuaian inventaris entri 99,98% (5.524 vs 5.523), serta recall 92,0% pada pemetaan fitur berbasis layout (dengan 2 fitur sekunder terlewat dan keterbatasan modul JADX yang tidak aktif).
-2. Rekonstruksi aplikasi pemindai dokumen luring ArchScan dengan arsitektur Flutter Layered MVVM dan core engine Rust melalui dart:ffi berhasil mencapai feature parity 94,4% (17/18 fitur inti luring) serta lulus seluruh pengujian otomatis (9/9 cargo test, 0 error flutter analyze, dan 5/5 flutter test).
-3. Hasil benchmark empiris pada foto dokumen nyata (899 × 1600 px) membuktikan bahwa komputasi citra pada Rust (--release) lebih cepat 1,03× hingga 5,00× dibandingkan Dart AOT pada algoritma piksel identik (latensi end-to-end Rust FFI 80,38–129,07 ms), modul ekspor PDF menekan ukuran berkas hingga 30,8% (Medium) dan 48,2% (Low), serta pipeline koreksi perspektif dan Magic Color meningkatkan akurasi OCR dari 1,83% menjadi 81,71% (84,76% case-insensitive).
-
-### 5.2 Saran
-
-1. Mengintegrasikan modul dekompilasi JADX (REA_JADX_MCP_JAR) dan memperluas objek uji pada lebih dari satu APK pemindai dokumen untuk menguji generalisasi akurasi REA MCP pada analisis alur logika kode.
-2. Menyempurnakan parameter thresholding pada filter Adaptive B&W agar tidak menebalkan guratan teks berukuran kecil, serta menguji benchmark langsung pada perangkat Android fisik kelas menengah dan bawah.
+Untuk penelitian selanjutnya, disarankan mengintegrasikan modul dekompilasi JADX serta memperluas objek uji pada beberapa APK pemindai dokumen berbeda agar generalisasi akurasi REA MCP pada analisis alur logika kode dapat dievaluasi lebih menyeluruh. Selain itu, penyempurnaan parameter thresholding pada filter Adaptive B&W guna menghindari penebalan guratan teks berukuran kecil serta pengujian benchmark langsung pada perangkat Android fisik kelas menengah dan bawah perlu dilakukan pada pengembangan lanjutan.
 
 ---
 

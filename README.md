@@ -1,17 +1,7 @@
-# arch_scan
+# ArchScan — Penelitian & Rekonstruksi Document Scanner (Flutter + Rust FFI + REA MCP)
 
-A new Flutter project.
+Repositori ini berisi seluruh berkas penelitian dan implementasi proyek dalam satu tempat:
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- [`artikel_penelitian/`](./artikel_penelitian) — Draf artikel/laporan penelitian (*Pemanfaatan Reverse Engineering Assistant (REA) MCP dalam Rekonstruksi Aplikasi Pemindai Dokumen Berbasis Flutter dan Rust FFI*).
+- [`refrensi/`](./refrensi) — Referensi desain UI, hasil analisis *reverse engineering* menggunakan **REA MCP**, serta catatan *Gap Analysis*.
+- [`arch_scan/`](./arch_scan) — Kode sumber lengkap aplikasi **ArchScan** (Flutter MVVM + Engine Native Rust via `dart:ffi`).

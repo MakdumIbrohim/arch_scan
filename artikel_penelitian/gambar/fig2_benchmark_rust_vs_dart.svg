@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="470" viewBox="0 0 820 470">
+  <style>
+    .title { font-family: 'DejaVu Sans', sans-serif; font-size: 15px; font-weight: bold; fill: #0F172A; }
+    .sub { font-family: 'DejaVu Sans', sans-serif; font-size: 11.5px; fill: #475569; }
+    .axis { font-family: 'DejaVu Sans', sans-serif; font-size: 11.5px; fill: #334155; }
+    .val { font-family: 'DejaVu Sans', sans-serif; font-size: 11px; font-weight: bold; fill: #0F172A; }
+    .badge { font-family: 'DejaVu Sans', sans-serif; font-size: 11px; font-weight: bold; fill: #065F46; }
+  </style>
+  <rect width="820" height="470" fill="#FFFFFF"/>
+  <text x="410.0" y="30" text-anchor="middle" class="title">Perbandingan Waktu Eksekusi Pemrosesan Citra</text>
+  <text x="410.0" y="50" text-anchor="middle" class="sub">Resolusi 899 × 1600 piksel (rata-rata 10 iterasi, algoritma identik)</text>
+  <line x1="92" y1="365.0" x2="780" y2="365.0" stroke="#94A3B8" stroke-width="1"/>
+  <text x="82" y="369.0" text-anchor="end" class="axis">0</text>
+  <line x1="92" y1="320.8" x2="780" y2="320.8" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="324.8" text-anchor="end" class="axis">10</text>
+  <line x1="92" y1="276.7" x2="780" y2="276.7" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="280.7" text-anchor="end" class="axis">20</text>
+  <line x1="92" y1="232.5" x2="780" y2="232.5" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="236.5" text-anchor="end" class="axis">30</text>
+  <line x1="92" y1="188.4" x2="780" y2="188.4" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="192.4" text-anchor="end" class="axis">40</text>
+  <line x1="92" y1="144.2" x2="780" y2="144.2" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="148.2" text-anchor="end" class="axis">50</text>
+  <line x1="92" y1="100.1" x2="780" y2="100.1" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="82" y="104.1" text-anchor="end" class="axis">60</text>
+  <line x1="92" y1="78" x2="92" y2="365" stroke="#64748B" stroke-width="1.2"/>
+  <text x="26" y="221.5" text-anchor="middle" transform="rotate(-90 26 221.5)" class="axis" font-weight="bold">Waktu Eksekusi Rata-Rata (ms)</text>
+  <rect x="275" y="432" width="16" height="12" rx="2" fill="#3B82F6"/>
+  <text x="298" y="442" class="axis">Dart AOT (dart compile exe)</text>
+  <rect x="475" y="432" width="16" height="12" rx="2" fill="#EA580C"/>
+  <text x="498" y="442" class="axis">Rust (--release)</text>
+  <rect x="144.7" y="320.9" width="56" height="44.1" rx="4" fill="#3B82F6"/>
+  <rect x="212.7" y="340.5" width="56" height="24.5" rx="4" fill="#EA580C"/>
+  <text x="172.7" y="313.9" text-anchor="middle" class="val">9,99 ms</text>
+  <text x="240.7" y="333.5" text-anchor="middle" class="val">5,56 ms</text>
+  <rect x="172.7" y="274.9" width="68" height="22" rx="11" fill="#D1FAE5" stroke="#10B981"/>
+  <text x="206.7" y="289.9" text-anchor="middle" class="badge">1,80×</text>
+  <text x="206.7" y="387" text-anchor="middle" class="axis" font-weight="bold">Grayscale &amp; B&amp;W</text>
+  <text x="206.7" y="403" text-anchor="middle" class="sub">(Otsu)</text>
+  <rect x="374.0" y="152.4" width="56" height="212.6" rx="4" fill="#3B82F6"/>
+  <rect x="442.0" y="322.4" width="56" height="42.6" rx="4" fill="#EA580C"/>
+  <text x="402.0" y="145.4" text-anchor="middle" class="val">48,16 ms</text>
+  <text x="470.0" y="315.4" text-anchor="middle" class="val">9,64 ms</text>
+  <rect x="402.0" y="106.4" width="68" height="22" rx="11" fill="#D1FAE5" stroke="#10B981"/>
+  <text x="436.0" y="121.4" text-anchor="middle" class="badge">5,00×</text>
+  <text x="436.0" y="387" text-anchor="middle" class="axis" font-weight="bold">Magic Color</text>
+  <text x="436.0" y="403" text-anchor="middle" class="sub">(Contrast/Bright.)</text>
+  <rect x="603.3" y="136.2" width="56" height="228.8" rx="4" fill="#3B82F6"/>
+  <rect x="671.3" y="142.2" width="56" height="222.8" rx="4" fill="#EA580C"/>
+  <text x="631.3" y="129.2" text-anchor="middle" class="val">51,81 ms</text>
+  <text x="699.3" y="135.2" text-anchor="middle" class="val">50,46 ms</text>
+  <rect x="631.3" y="90.2" width="68" height="22" rx="11" fill="#D1FAE5" stroke="#10B981"/>
+  <text x="665.3" y="105.2" text-anchor="middle" class="badge">1,03×</text>
+  <text x="665.3" y="387" text-anchor="middle" class="axis" font-weight="bold">Perspective Warp</text>
+  <text x="665.3" y="403" text-anchor="middle" class="sub">(Bilinear Homog.)</text>
+</svg>
